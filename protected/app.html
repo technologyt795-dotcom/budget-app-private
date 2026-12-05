@@ -4,16 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>إدارة ميزانيتي</title>
-    <meta name="theme-color" content="#0f172a" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="ميزانيتي" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <link rel="manifest" href="manifest.json" />
-    <link rel="apple-touch-icon" href="icons/icon-180.png" />
-    <link rel="stylesheet" href="vendor/tajawal.css" />
-    <script src="vendor/chart.umd.min.js"></script>
-    <script src="vendor/xlsx.full.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
 /* يمنع تعبئة بيانات تجريبية تلقائياً عند أول زيارة */
 (function () {
@@ -1938,6 +1936,23 @@
           </div>
           </div>
 
+          <!-- Unified statement import v1 -->
+          <div class="data-card" style="border:2px solid #c7d2fe;margin-bottom:20px">
+            <div class="data-card-icon">🔗</div>
+            <div class="data-card-title" style="color:#4338ca">استيراد من محلل كشف الحساب</div>
+            <div class="data-card-desc">
+              استورد ملف budget_import_v1 أو ملف المصروفات الحالي من محلل الكشف. ستظهر معاينة ومراجعة للتكرارات والفئات قبل حفظ أي سجل.
+            </div>
+            <div class="excel-cols-hint" style="background:#eef2ff;border-color:#c7d2fe;color:#3730a3">
+              <strong style="color:#4338ca">🔒 تتم القراءة داخل المتصفح</strong>
+              يدعم قالب المحلل الحالي، كما يقبل إصدار budget_import_v1. المعاملات المتكررة المؤكدة تُتخطى، والتشابهات المحتملة تحتاج اختيارك.
+            </div>
+            <input type="file" id="budget-import-v1-input" class="btn-restore-file" accept=".xlsx,.xls,.csv" onchange="previewBudgetImport(event)" />
+            <button class="btn btn-primary" style="margin-top:12px" onclick="document.getElementById('budget-import-v1-input').click()">
+              📥 اختيار ملف كشف الحساب
+            </button>
+          </div>
+
           <!-- Clear -->
           <div class="data-card" style="border: 2px solid #fee2e2">
             <div class="data-card-icon">🗑️</div>
@@ -3860,6 +3875,7 @@
           expenses: getData(KEYS.expenses, []),
           limits: getData(KEYS.limits, {}),
           savings: getData(KEYS.savings, []),
+          importedTransactions: getData(BUDGET_IMPORT_LEDGER_KEY, {}),
         };
         const blob = new Blob([JSON.stringify(backup, null, 2)], {
           type: "application/json",
@@ -3885,6 +3901,8 @@
               setData(KEYS.expenses, data.expenses);
             if (data.limits !== undefined) setData(KEYS.limits, data.limits);
             if (data.savings !== undefined) setData(KEYS.savings, data.savings);
+            if (data.importedTransactions !== undefined) setData(BUDGET_IMPORT_LEDGER_KEY, data.importedTransactions);
+            else localStorage.removeItem(BUDGET_IMPORT_LEDGER_KEY);
             if (data.incomeCats !== undefined) setData(KEYS.incomeCats, data.incomeCats);
             if (data.expenseCats !== undefined) setData(KEYS.expenseCats, data.expenseCats);
             toast("✅ تم استعادة البيانات بنجاح");
@@ -3914,6 +3932,7 @@
         setData(KEYS.income, []);
         setData(KEYS.expenses, []);
         setData(KEYS.savings, []);
+        localStorage.removeItem(BUDGET_IMPORT_LEDGER_KEY);
         closeConfirm();
         toast("🗑 تم مسح جميع البيانات");
         renderDashboard();
@@ -3935,6 +3954,7 @@
           savings: getData(KEYS.savings, []),
           incomeCats: getData(KEYS.incomeCats, DEFAULT_INCOME_CATS),
           expenseCats: getData(KEYS.expenseCats, DEFAULT_EXPENSE_CATS),
+          importedTransactions: getData(BUDGET_IMPORT_LEDGER_KEY, {}),
         };
         const blob = new Blob([JSON.stringify(data, null, 2)], {
           type: "application/json",
@@ -3978,7 +3998,7 @@
 <head>
 <meta charset="UTF-8">
 <title>تقرير الميزانية</title>
-<link href="${new URL('vendor/tajawal.css', location.href).href}" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
 <style>
   *{font-family:'Tajawal',sans-serif;box-sizing:border-box}
   body{margin:32px;color:#0f172a;direction:rtl}
@@ -4019,11 +4039,9 @@
       }
 
       // =============== INIT ===============
-      if (window.Chart) {
-        Chart.defaults.font.family = "'Tajawal', sans-serif";
-        Chart.defaults.font.size = 13;
-        Chart.defaults.color = "#64748b";
-      }
+      Chart.defaults.font.family = "'Tajawal', sans-serif";
+      Chart.defaults.font.size = 13;
+      Chart.defaults.color = "#64748b";
 
       document.getElementById("in-date").value = todayStr();
       document.getElementById("ex-date").value = todayStr();
@@ -4150,8 +4168,229 @@
       }
       // ===== END EXCEL IMPORT =====
 
+      // ===== UNIFIED BUDGET IMPORT v1 (local-only, preview-first, duplicate-aware) =====
+      const BUDGET_IMPORT_LEDGER_KEY = "bm_imported_transactions_v1";
+      let budgetImportDraft = null;
+
+      function budgetNormalizeText(value) {
+        return String(value == null ? "" : value).normalize("NFKC")
+          .replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+          .replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+          .replace(/[\u064B-\u065F\u0670]/g, "")
+          .replace(/[إأآ]/g, "ا").replace(/ى/g, "ي")
+          .replace(/\s+/g, " ").trim().toLowerCase();
+      }
+      function budgetParseAmount(value) {
+        if (typeof value === "number") return Number.isFinite(value) ? value : NaN;
+        let s = String(value == null ? "" : value).trim()
+          .replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+          .replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+          .replace(/[٬,\s]/g, "").replace(/[٫]/g, ".")
+          .replace(/ر\.س|ر\.س\.|SAR|رس/gi, "").replace(/[^0-9.\-()]/g, "");
+        if (/^\(.*\)$/.test(s)) s = "-" + s.slice(1, -1);
+        const n = Number(s);
+        return Number.isFinite(n) ? n : NaN;
+      }
+      function budgetParseDate(value) {
+        if (value instanceof Date && !isNaN(value)) return value.toISOString().slice(0, 10);
+        if (typeof value === "number" && value > 20000 && value < 90000) {
+          const d = new Date(Date.UTC(1899, 11, 30) + Math.round(value * 86400000));
+          return isNaN(d) ? "" : d.toISOString().slice(0, 10);
+        }
+        const s = String(value == null ? "" : value).trim();
+        let m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+        if (m) { const out=`${m[1]}-${String(m[2]).padStart(2,"0")}-${String(m[3]).padStart(2,"0")}`; const d=new Date(out+"T00:00:00Z"); return !isNaN(d)&&d.toISOString().slice(0,10)===out?out:""; }
+        m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+        if (m) { const out=`${m[3]}-${String(m[2]).padStart(2,"0")}-${String(m[1]).padStart(2,"0")}`; const d=new Date(out+"T00:00:00Z"); return !isNaN(d)&&d.toISOString().slice(0,10)===out?out:""; }
+        return "";
+      }
+      function budgetCategory(type, raw) {
+        const c = String(raw || "غير مصنف").trim() || "غير مصنف";
+        const key = budgetNormalizeText(c);
+        const map = {
+          "التسوق والمشتريات":"تسوق", "التسوق":"تسوق", "المطاعم والبقالة":"طعام",
+          "الطعام":"طعام", "الفواتير والسداد":"فواتير", "الفواتير":"فواتير",
+          "النقل والوقود":"مواصلات", "الصحة":"صحة", "الرسوم والعمولات":"رسوم وعمولات",
+          "الاقساط والتمويل":"أقساط وتمويل", "التحويلات":"تحويلات", "غير مصنف":"غير مصنف"
+        };
+        return map[key] || c;
+      }
+      function budgetType(raw) {
+        const x = budgetNormalizeText(raw);
+        if (["income","دخل","ايراد","إيراد"].includes(x)) return "income";
+        if (["transfer","تحويل","تحويلات"].includes(x)) return "transfer";
+        if (["expense","مصروف","مصاريف"].includes(x)) return "expense";
+        return "expense";
+      }
+      function budgetHash(text) {
+        // Stable FNV-1a 64-bit key; the full normalized tuple is retained below too.
+        let h = 14695981039346656037n;
+        for (const ch of text) {
+          let cp = ch.codePointAt(0);
+          for (let i=0;i<4;i++) { h ^= BigInt(cp & 255); h = BigInt.asUintN(64, h * 1099511628211n); cp >>>= 8; }
+        }
+        return h.toString(16).padStart(16,"0");
+      }
+      function budgetEsc(s) {
+        return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+      }
+      function budgetManifest(wb) {
+        const name = wb.SheetNames.find(n => budgetNormalizeText(n) === "manifest");
+        if (!name) return null;
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], {header:1,defval:""});
+        const obj = {};
+        rows.forEach(r => { if (r[0] != null && r[1] != null) obj[String(r[0]).trim().toLowerCase()] = String(r[1]).trim(); });
+        if (rows[0] && rows[0][0] && budgetNormalizeText(rows[0][0]) === "schema_version") {
+          rows.slice(1).forEach(r => { if (r[0] != null) obj[String(r[0]).trim().toLowerCase()] = String(r[1] || "").trim(); });
+        }
+        return obj;
+      }
+      function budgetExistingPossible(item, route) {
+        const records = getData(route === "income" ? KEYS.income : KEYS.expenses, []);
+        const date = item.date, cents = Math.round(Math.abs(item.amount) * 100);
+        const desc = budgetNormalizeText(item.description);
+        return records.some(r => {
+          if (String(r.date || "") !== date || Math.round(Math.abs(Number(r.amount)) * 100) !== cents) return false;
+          const old = budgetNormalizeText(route === "income" ? (r.desc || "") : (r.notes || ""));
+          return !desc || !old || desc === old;
+        });
+      }
+      function previewBudgetImport(event) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        const input = event.target;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          try {
+            const wb = XLSX.read(e.target.result, {type:"array", cellDates:true});
+            const manifest = budgetManifest(wb);
+            if (manifest && manifest.schema_version && manifest.schema_version !== "budget_import_v1") {
+              toast("❌ إصدار القالب غير مدعوم: " + manifest.schema_version); input.value=""; return;
+            }
+            const sheetName = wb.SheetNames.find(n => budgetNormalizeText(n) === "transactions")
+              || wb.SheetNames.find(n => budgetNormalizeText(n) !== "manifest");
+            if (!sheetName) { toast("❌ لم أعثر على ورقة معاملات في الملف"); input.value=""; return; }
+            const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], {header:1,defval:""});
+            if (rows.length < 2) { toast("❌ الملف لا يحتوي على معاملات"); input.value=""; return; }
+            const headers = rows[0].map(h => budgetNormalizeText(h));
+            const aliases = {
+              amount:["amount","المبلغ"], category:["category","الفئة"], date:["transaction_date","date","التاريخ"],
+              description:["description","notes","الملاحظات","البيان","الوصف"],
+              type:["transaction_type","type","نوع المعاملة","النوع"],
+              id:["transaction_id","معرف المعاملة","معرّف المعاملة"],
+              account:["account_id","الحساب"], currency:["currency","العملة"], status:["classification_status","حالة التصنيف"]
+            };
+            const col = {};
+            Object.keys(aliases).forEach(k => col[k] = headers.findIndex(h => aliases[k].map(budgetNormalizeText).includes(h)));
+            if (["amount","category","date"].some(k => col[k] < 0) || col.description < 0) {
+              toast("❌ الأعمدة الأساسية غير مكتملة؛ يلزم المبلغ والفئة والتاريخ والوصف/الملاحظات"); input.value=""; return;
+            }
+            if (!manifest && !(headers.includes("المبلغ") && headers.includes("الفئة") && headers.includes("التاريخ") && (headers.includes("الملاحظات") || headers.includes("الوصف")))) {
+              toast("❌ الملف ليس قالب budget_import_v1 ولا قالب محلل المصروفات المعروف"); input.value=""; return;
+            }
+            const sourceRows = [];
+            for (let i=1;i<rows.length;i++) {
+              const r=rows[i]; if (!r.some(v => String(v == null ? "" : v).trim() !== "")) continue;
+              const amount=budgetParseAmount(r[col.amount]), date=budgetParseDate(r[col.date]);
+              const description=String(r[col.description] || "").trim();
+              const rawCategory=String(r[col.category] || "غير مصنف").trim() || "غير مصنف";
+              const type=col.type >= 0 ? budgetType(r[col.type]) : "expense";
+              let error="";
+              if (!Number.isFinite(amount) || amount === 0) error="المبلغ غير صالح";
+              else if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) error="التاريخ غير صالح";
+              sourceRows.push({row:i+1, amount:Math.abs(amount), date, description, rawCategory, category:budgetCategory(type,rawCategory), type,
+                id:col.id>=0?String(r[col.id]||"").trim():"", account:col.account>=0?String(r[col.account]||manifest?.account_id||"default").trim():(manifest?.account_id||"default"),
+                currency:col.currency>=0?String(r[col.currency]||manifest?.currency_default||"SAR").trim():(manifest?.currency_default||"SAR"),
+                needsReview:(budgetNormalizeText(rawCategory)==="غير مصنف" || (col.status>=0 && budgetNormalizeText(r[col.status])!=="classified")), error});
+            }
+            const occurrence = new Map(), ledger = getData(BUDGET_IMPORT_LEDGER_KEY, {});
+            const items = sourceRows.map(item => {
+              if (item.error) return {...item, status:"invalid", importKey:"", route:"", selected:false};
+              const identityBase = item.id
+                ? `id|${item.account}|${item.id}`
+                : `fallback|${item.account}|${item.date}|${item.type}|${item.amount.toFixed(2)}|${item.currency}|${budgetNormalizeText(item.description)}`;
+              const n=(occurrence.get(identityBase)||0)+1; occurrence.set(identityBase,n);
+              item.importKey = budgetHash(identityBase + `|occurrence:${n}`);
+              item.identityText = identityBase + `|occurrence:${n}`;
+              item.route = item.type === "income" ? "income" : item.type === "transfer" ? "" : "expenses";
+              if (ledger[item.importKey]) { item.status="already_imported"; item.selected=false; }
+              else if (n > 1) { item.status="possible_duplicate"; item.selected=false; }
+              else if (item.type === "transfer") { item.status="transfer_review"; item.selected=false; }
+              else if (item.needsReview) { item.status="needs_review"; item.selected=false; }
+              else if (budgetExistingPossible(item, item.route)) { item.status="possible_duplicate"; item.selected=false; }
+              else { item.status="new"; item.selected=true; }
+              return item;
+            });
+            budgetImportDraft={items, manifest, fileName:file.name};
+            showBudgetImportPreview();
+          } catch(err) { console.error(err); toast("❌ تعذر قراءة الملف؛ تحقق من سلامة ملف Excel وقالب الاستيراد"); }
+          input.value="";
+        };
+        reader.readAsArrayBuffer(file);
+      }
+      function showBudgetImportPreview() {
+        const draft=budgetImportDraft; if (!draft) return;
+        let modal=document.getElementById("budget-import-preview-modal");
+        if (!modal) { modal=document.createElement("div"); modal.id="budget-import-preview-modal"; modal.style.cssText="position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px"; document.body.appendChild(modal); }
+        const labels={new:"جديد",already_imported:"مستورد سابقًا",possible_duplicate:"تكرار محتمل",needs_review:"يحتاج مراجعة",transfer_review:"تحويل — حدّد اتجاهه",invalid:"غير صالح"};
+        const allCats=[...new Set([...getExpenseCats(),...getIncomeCats(),...draft.items.map(x=>x.category).filter(Boolean)])];
+        const rows=draft.items.map((x,i)=>{
+          const disabled=x.status==="already_imported"||x.status==="invalid";
+          const routeOptions=x.type==="transfer"?`<select data-route="${i}" class="form-control" style="min-width:125px"><option value="">استبعاد / حدّد</option><option value="expenses">مصروف</option><option value="income">دخل</option></select>`:`<span>${x.route==="income"?"دخل":"مصروف"}</span>`;
+          const catOptions=allCats.map(c=>`<option value="${budgetEsc(c)}" ${c===x.category?"selected":""}>${budgetEsc(c)}</option>`).join("");
+          return `<tr><td><input type="checkbox" data-select="${i}" ${x.selected?"checked":""} ${disabled?"disabled":""}></td><td>${budgetEsc(labels[x.status]||x.status)}${x.error?`<br><small>${budgetEsc(x.error)}</small>`:""}</td><td>${budgetEsc(x.date||"—")}</td><td>${budgetEsc(x.description||"—")}</td><td>${Number.isFinite(x.amount)?x.amount.toFixed(2):"—"}</td><td><select data-category="${i}" class="form-control" ${disabled?"disabled":""}>${catOptions}</select></td><td>${routeOptions}</td></tr>`;
+        }).join("");
+        const count=status=>draft.items.filter(x=>x.status===status).length;
+        modal.innerHTML=`<div style="background:#fff;border-radius:18px;width:min(1100px,100%);max-height:92vh;overflow:auto;padding:24px;direction:rtl;color:#0f172a;box-shadow:0 20px 60px rgba(0,0,0,.25)">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 style="font-size:20px;font-weight:800">مراجعة استيراد كشف الحساب</h2><button class="btn btn-outline" onclick="closeBudgetImportPreview()">إغلاق</button></div>
+          <p style="margin:8px 0 14px;color:#64748b">${budgetEsc(draft.fileName)} — راجع الفئات وحدد الصفوف التي تريد استيرادها. لا يُحفظ شيء قبل التأكيد.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;font-size:13px"><span class="tag tag-income">جديد: ${count("new")}</span><span class="tag" style="background:#fef3c7;color:#92400e">تكرار محتمل: ${count("possible_duplicate")}</span><span class="tag" style="background:#fee2e2;color:#991b1b">مراجعة/تحويل/خطأ: ${count("needs_review")+count("transfer_review")+count("invalid")}</span><span class="tag" style="background:#e2e8f0;color:#475569">مستورد سابقًا: ${count("already_imported")}</span></div>
+          <div style="overflow:auto;border:1px solid #e2e8f0;border-radius:12px"><table style="min-width:850px;width:100%;border-collapse:collapse"><thead><tr style="background:#f8fafc"><th>استيراد</th><th>الحالة</th><th>التاريخ</th><th>الوصف</th><th>المبلغ</th><th>الفئة في الميزانية</th><th>النوع</th></tr></thead><tbody>${rows}</tbody></table></div>
+          <p style="font-size:12px;color:#64748b;margin-top:10px">التكرار المحتمل لا يُستورد افتراضيًا. التحويلات مستبعدة حتى تختار احتسابها دخلًا أو مصروفًا. قد تُضاف فئة جديدة إذا لم تكن موجودة.</p>
+          <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px"><button class="btn btn-outline" onclick="closeBudgetImportPreview()">إلغاء</button><button class="btn btn-primary" onclick="commitBudgetImport()">تأكيد استيراد المحدد</button></div></div>`;
+        modal.querySelectorAll("[data-route]").forEach(el=>el.addEventListener("change",()=>{const cb=modal.querySelector(`[data-select="${el.dataset.route}"]`); if(cb) cb.checked=!!el.value;}));
+      }
+      function closeBudgetImportPreview(){const m=document.getElementById("budget-import-preview-modal");if(m)m.remove();budgetImportDraft=null;}
+      function commitBudgetImport(){
+        const draft=budgetImportDraft, modal=document.getElementById("budget-import-preview-modal"); if(!draft||!modal)return;
+        const chosen=[];
+        draft.items.forEach((item,i)=>{
+          const cb=modal.querySelector(`[data-select="${i}"]`); if(!cb||!cb.checked||item.status==="invalid"||item.status==="already_imported")return;
+          const routeEl=modal.querySelector(`[data-route="${i}"]`); const route=routeEl?routeEl.value:item.route;
+          if(!route)return;
+          const catEl=modal.querySelector(`[data-category="${i}"]`); const category=catEl?catEl.value:item.category;
+          chosen.push({...item,route,category});
+        });
+        if(!chosen.length){toast("لم تحدد أي معاملات صالحة للاستيراد");return;}
+        const inc=getData(KEYS.income,[]), exp=getData(KEYS.expenses,[]), ledger=getData(BUDGET_IMPORT_LEDGER_KEY,{});
+        const nextInc=inc.slice(), nextExp=exp.slice(), nextLedger={...ledger};
+        chosen.forEach(x=>{
+          const rec={id:uid(),amount:x.amount,category:x.category,date:x.date,
+            ...(x.route==="income"?{desc:x.description}:{notes:x.description}),
+            importSource:"statement_analyzer",importId:draft.manifest?.export_id||"",importKey:x.importKey,
+            sourceCategory:x.rawCategory,currency:x.currency,transactionType:x.type};
+          if(x.route==="income")nextInc.unshift(rec);else nextExp.unshift(rec);
+          nextLedger[x.importKey]={identity:x.identityText, importedAt:new Date().toISOString(), route:x.route};
+        });
+        nextInc.sort((a,b)=>String(b.date).localeCompare(String(a.date))); nextExp.sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+        const catsBefore={income:getData(KEYS.incomeCats,DEFAULT_INCOME_CATS),expenses:getData(KEYS.expenseCats,DEFAULT_EXPENSE_CATS)};
+        const nextCats={income:catsBefore.income.slice(),expenses:catsBefore.expenses.slice()};
+        chosen.forEach(x=>{const list=x.route==="income"?nextCats.income:nextCats.expenses;if(x.category&&!list.includes(x.category))list.push(x.category);});
+        const savedKeys=[KEYS.income,KEYS.expenses,KEYS.incomeCats,KEYS.expenseCats,BUDGET_IMPORT_LEDGER_KEY];
+        const before={}; savedKeys.forEach(k=>before[k]=localStorage.getItem(k));
+        try{
+          setData(KEYS.income,nextInc);setData(KEYS.expenses,nextExp);
+          setData(KEYS.incomeCats,nextCats.income);setData(KEYS.expenseCats,nextCats.expenses);
+          setData(BUDGET_IMPORT_LEDGER_KEY,nextLedger);
+        }catch(err){savedKeys.forEach(k=>{try{if(before[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,before[k]);}catch(_){}});toast("❌ تعذر حفظ الاستيراد؛ أُعيدت البيانات إلى حالتها السابقة");return;}
+        closeBudgetImportPreview(); refreshCategorySelects(); renderDashboard(); renderIncomeTable(); renderExpenseTable(); renderBudget(); renderCharts(); renderDiagnosis();
+        toast(`✅ تم استيراد ${chosen.length} معاملة. لن تُضاف هذه المعرفات مرة أخرى عند إعادة رفع الملف.`);
+      }
+      // ===== END UNIFIED BUDGET IMPORT v1 =====
+
       function startApp() {
-        try { renderDashboard(); initExcelToggle(); } catch (e) { console.error(e); }
+        renderDashboard();
+        initExcelToggle();
         const loader = document.getElementById("font-loader");
         loader.classList.add("hidden");
         setTimeout(() => loader.remove(), 500);
@@ -4634,133 +4873,5 @@
 })();
 </script>
 
-<script>
-(function () {
-  "use strict";
-  var K_BACKUP = "bm_last_backup", K_PAY = "bm_payday";
-  function pad(n) { return String(n).padStart(2, "0"); }
-  function cur() { var d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1); }
-  function sel() { return window.__bmSel || cur(); }
-  function inSel(r) { return !!(r && r.date) && (sel() === "all" || String(r.date).slice(0, 7) === sel()); }
-  function asc(a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }
-  function sum(a) { return a.reduce(function (s, r) { return s + Number(r.amount); }, 0); }
-  function localDate() { var d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
-
-  /* درجة الصحة المالية: أربعة محاور (ادخار 40، ميزانية 30، دخل 20، أهداف 10) */
-  function lastMonths(n) {
-    var p = (sel() === "all" ? cur() : sel()).split("-"), out = [];
-    for (var i = 0; i < n; i++) { var d = new Date(+p[0], +p[1] - 1 - i, 1); out.push(d.getFullYear() + "-" + pad(d.getMonth() + 1)); }
-    return out;
-  }
-  function healthParts(income, rate, byCat, limits) {
-    var save = rate > 0 ? Math.min(40, (rate / 20) * 40) : 0;
-    var lim = Object.keys(limits).filter(function (c) { return limits[c] > 0; }), budget = 15;
-    if (lim.length) {
-      var bad = lim.filter(function (c) { return (byCat[c] || 0) > limits[c]; }).length;
-      budget = 30 * (lim.length - bad) / lim.length;
-    }
-    var ms = lastMonths(3);
-    var inc3 = income.filter(function (r) { return r && r.date && ms.indexOf(String(r.date).slice(0, 7)) >= 0; });
-    var withInc = ms.filter(function (k) { return inc3.some(function (r) { return String(r.date).slice(0, 7) === k; }); }).length;
-    var cats = {}; inc3.forEach(function (r) { cats[r.category] = 1; });
-    var nc = Object.keys(cats).length;
-    var stab = (withInc / 3) * 12 + (nc >= 2 ? 8 : nc === 1 ? 4 : 0);
-    var goals = getData(KEYS.savings), goal = 5;
-    if (goals.length) goal = 10 * goals.reduce(function (s, g) { return s + Math.min(1, Number(g.current) / Number(g.target || 1)); }, 0) / goals.length;
-    return { save: save, budget: budget, stab: stab, goal: goal };
-  }
-  window.getAggregates = function () {
-    var income = getData(KEYS.income), expenses = getData(KEYS.expenses);
-    var limits = sel() === "all" ? {} : getData(KEYS.limits, {});
-    var incM = income.filter(inSel), expM = expenses.filter(inSel);
-    var totalIncome = sum(incM), totalExpenses = sum(expM), balance = totalIncome - totalExpenses;
-    var savingsRate = totalIncome > 0 ? (balance / totalIncome) * 100 : 0;
-    var byCategory = expM.reduce(function (a, e) { a[e.category] = (a[e.category] || 0) + Number(e.amount); return a; }, {});
-    var parts = healthParts(income, savingsRate, byCategory, limits);
-    var health = Math.max(0, Math.min(100, Math.round(parts.save + parts.budget + parts.stab + parts.goal)));
-    var byMonth = {}, incomeByMonth = {};
-    expenses.slice().sort(asc).forEach(function (e) { var d = new Date(e.date), k = AR_MONTHS[d.getMonth()] + " " + d.getFullYear(); byMonth[k] = (byMonth[k] || 0) + Number(e.amount); });
-    income.slice().sort(asc).forEach(function (i) { var d = new Date(i.date), k = AR_MONTHS[d.getMonth()] + " " + d.getFullYear(); incomeByMonth[k] = (incomeByMonth[k] || 0) + Number(i.amount); });
-    return { totalIncome: totalIncome, totalExpenses: totalExpenses, balance: balance, savingsRate: savingsRate,
-      byCategory: byCategory, health: health, healthParts: parts, byMonth: byMonth, incomeByMonth: incomeByMonth, limits: limits };
-  };
-  var prevDiag = window.renderDiagnosis;
-  window.renderDiagnosis = function () {
-    prevDiag();
-    var el = document.getElementById("diagnosis-summary"), p = getAggregates().healthParts;
-    if (!el) return;
-    var items = [["الادخار", p.save, 40], ["الالتزام بالميزانية", p.budget, 30], ["استقرار الدخل", p.stab, 20], ["نمو الأهداف", p.goal, 10]];
-    el.insertAdjacentHTML("beforeend", '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;padding:0 28px 28px">' +
-      items.map(function (i) { return '<div style="background:rgba(255,255,255,.08);border-radius:12px;padding:12px;text-align:center"><div style="font-size:12px;color:rgba(255,255,255,.7)">' + i[0] +
-        '</div><div style="font-size:20px;font-weight:800;margin-top:4px">' + Math.round(i[1]) + '<span style="font-size:12px;opacity:.6"> / ' + i[2] + "</span></div></div>"; }).join("") + "</div>");
-  };
-
-  /* نسخة احتياطية واستعادة تشمل الفئات ويوم الراتب */
-  function full() {
-    return { version: "1.1", exportedAt: new Date().toISOString(), income: getData(KEYS.income, []), expenses: getData(KEYS.expenses, []),
-      limits: getData(KEYS.limits, {}), savings: getData(KEYS.savings, []), incomeCats: getData(KEYS.incomeCats, DEFAULT_INCOME_CATS),
-      expenseCats: getData(KEYS.expenseCats, DEFAULT_EXPENSE_CATS), payday: localStorage.getItem(K_PAY) };
-  }
-  function download(obj, name) {
-    var a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" }));
-    a.download = name; a.click(); URL.revokeObjectURL(a.href);
-    localStorage.setItem(K_BACKUP, String(Date.now())); hideReminder();
-  }
-  window.backupData = function () { download(full(), "ميزانيتي-نسخة-احتياطية-" + localDate() + ".json"); toast("✅ تم تحميل النسخة الاحتياطية بنجاح"); };
-  window.exportJSON = function () { download(full(), "بيانات-الميزانية-" + localDate() + ".json"); toast("✅ تم تصدير ملف JSON"); };
-  window.restoreData = function (ev) {
-    var f = ev.target.files[0]; if (!f) return;
-    var r = new FileReader();
-    r.onload = function (e) {
-      try {
-        var d = JSON.parse(e.target.result);
-        if (!d || typeof d !== "object") throw new Error("bad");
-        ["income", "expenses", "savings"].forEach(function (k) { if (Array.isArray(d[k])) setData(KEYS[k], d[k]); });
-        if (d.limits && typeof d.limits === "object") setData(KEYS.limits, d.limits);
-        if (Array.isArray(d.incomeCats)) setData(KEYS.incomeCats, d.incomeCats);
-        if (Array.isArray(d.expenseCats)) setData(KEYS.expenseCats, d.expenseCats);
-        if (d.payday != null && +d.payday >= 1 && +d.payday <= 31) localStorage.setItem(K_PAY, String(d.payday));
-        refreshCategorySelects();
-        toast("✅ تم استعادة البيانات بنجاح");
-        renderDashboard(); renderIncomeTable(); renderExpenseTable(); renderBudget(); renderSavings(); renderCharts(); renderDiagnosis();
-      } catch (err) { toast("❌ ملف غير صالح — تأكد أنه ملف نسخة احتياطية صحيح"); }
-      ev.target.value = "";
-    };
-    r.readAsText(f);
-  };
-
-  /* تذكير النسخ الاحتياطي وتنبيه الآيفون */
-  function hideReminder() { var b = document.getElementById("backup-reminder"); if (b) b.remove(); }
-  function banner(id, cls, html) {
-    var b = document.createElement("div"); b.id = id; b.className = "alert-banner " + cls; b.style.flexWrap = "wrap"; b.innerHTML = html;
-    var m = document.querySelector("main.main"); m.insertBefore(b, m.firstChild); return b;
-  }
-  function showReminder() {
-    var now = Date.now(), last = +localStorage.getItem(K_BACKUP) || 0, snooze = +localStorage.getItem("bm_backup_snooze") || 0;
-    var n = getData(KEYS.income).length + getData(KEYS.expenses).length;
-    var due = last ? now - last > 30 * 864e5 : n >= 5;
-    if (!due || now < snooze || document.getElementById("backup-reminder")) return;
-    var b = banner("backup-reminder", "warn", '<span style="flex:1">💾 بياناتك محفوظة على جهازك فقط. خذ نسخة احتياطية لتحميها من الضياع.</span>' +
-      '<button class="btn btn-primary btn-sm" id="br-now">نسخة احتياطية</button><button class="btn btn-outline btn-sm" id="br-later">لاحقاً</button>');
-    b.querySelector("#br-now").onclick = function () { backupData(); };
-    b.querySelector("#br-later").onclick = function () { localStorage.setItem("bm_backup_snooze", String(Date.now() + 7 * 864e5)); hideReminder(); };
-  }
-  function showIosHint() {
-    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    var app = navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
-    if (!ios || app || localStorage.getItem("bm_ios_hint") === "1" || document.getElementById("ios-hint")) return;
-    var b = banner("ios-hint", "ok", '<span style="flex:1">📲 على الآيفون: يحذف سفاري بيانات المواقع غير المستخدمة أسبوعاً. اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية» وافتح التطبيق منها لحماية بياناتك.</span>' +
-      '<button class="btn btn-outline btn-sm" id="ih-ok">فهمت</button>');
-    b.querySelector("#ih-ok").onclick = function () { localStorage.setItem("bm_ios_hint", "1"); b.remove(); };
-  }
-  window.addEventListener("load", function () { setTimeout(function () { try { showIosHint(); showReminder(); } catch (e) {} }, 1200); });
-
-  /* العمل بدون إنترنت */
-  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
-    window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
-  }
-})();
-</script>
   </body>
 </html>
