@@ -1,5 +1,6 @@
 import { getStore } from "@netlify/blobs";
 import { randomInt, timingSafeEqual } from "node:crypto";
+import { normalizeProducts, productsForLicense } from "./lib/license-products.mjs";
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // بدون أحرف متشابهة (O/0, I/1)
 
@@ -42,6 +43,8 @@ export default async (req) => {
   const action = body.action;
 
   if (action === "create") {
+    const products = normalizeProducts(body.products);
+    if (!products) return reply({ error: "invalid_products" }, 400);
     const count = clamp(body.count, 1, 200, 1);
     const maxDevices = clamp(body.maxDevices, 1, 10, 3);
     const note = String(body.note || "").slice(0, 80);
@@ -51,13 +54,14 @@ export default async (req) => {
       await store.setJSON(code, {
         createdAt: new Date().toISOString(),
         note,
+        products,
         maxDevices,
         devices: [],
         revoked: false,
       });
       codes.push(pretty(code));
     }
-    return reply({ ok: true, codes });
+    return reply({ ok: true, products, codes });
   }
 
   if (action === "list") {
@@ -73,6 +77,7 @@ export default async (req) => {
           return {
             code: pretty(k),
             note: r.note || "",
+            products: productsForLicense(r),
             devices: (r.devices || []).length,
             maxDevices: r.maxDevices || 3,
             revoked: !!r.revoked,

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f8fafc" />
+  <title>محول كشوف الحساب | Excel وCSV</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Tajawal', 'Segoe UI', 'Tahoma', 'sans-serif'] },
+          colors: { brand: { 50: '#eff6ff', 100: '#dbeafe', 500: '#2563eb', 600: '#1d4ed8', 700: '#1e40af' } },
+          boxShadow: { soft: '0 20px 60px -20px rgba(15, 23, 42, .16)' }
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    body { font-family: 'Tajawal', 'Segoe UI', Tahoma, sans-serif; }
+    .drop-active { border-color: #2563eb !important; background: #eff6ff !important; transform: scale(1.01); }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800 antialiased">
+  <div class="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+    <div class="absolute -right-32 -top-36 h-96 w-96 rounded-full bg-blue-200/40 blur-3xl"></div>
+    <div class="absolute -bottom-40 -left-24 h-96 w-96 rounded-full bg-indigo-200/40 blur-3xl"></div>
+  </div>
+
+  <main class="relative mx-auto flex min-h-screen w-full max-w-6xl items-center justify-center px-4 py-10 sm:px-6">
+    <section class="w-full overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-soft">
+      <header class="bg-gradient-to-l from-slate-950 via-blue-950 to-blue-800 px-6 py-8 text-white sm:px-10 sm:py-10">
+        <div class="flex items-start gap-4">
+          <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20">
+            <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 3.75h7l5 5v11.5A.75.75 0 0 1 18.25 21h-11.5a.75.75 0 0 1-.75-.75v-15.5A1 1 0 0 1 7 3.75Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M14 4v5h5M8.5 13h7m-7 3.5h7"/><path stroke-linecap="round" stroke-linejoin="round" d="m9 10 2 2m0-2-2 2"/></svg>
+          </div>
+          <div>
+            <p class="mb-1 text-xs font-semibold tracking-wide text-blue-200">أداة محلية لمعالجة كشوف الحساب</p>
+            <h1 class="text-2xl font-extrabold leading-tight sm:text-3xl">محول المصاريف</h1>
+            <p class="mt-2 max-w-2xl text-sm leading-6 text-blue-100/90 sm:text-base">استورد ملف Excel أو CSV، راجع ربط الأعمدة، ثم نزّل جدول المصروفات بصيغة موحدة.</p>
+          </div>
+        </div>
+      </header>
+
+      <div class="grid gap-8 p-6 sm:p-10 lg:grid-cols-[1.2fr_.8fr]">
+        <div>
+          <div class="mb-5">
+            <h2 class="text-lg font-bold text-slate-900">ارفع كشف الحساب</h2>
+            <p class="mt-1 text-sm leading-6 text-slate-500">يدعم <span dir="ltr" class="font-semibold text-slate-700">.xlsx</span> و<span dir="ltr" class="font-semibold text-slate-700">.xls</span> و<span dir="ltr" class="font-semibold text-slate-700">.csv</span>. تتم القراءة والمعالجة داخل متصفحك.</p>
+          </div>
+
+          <div id="dropArea" role="button" tabindex="0" aria-label="اختيار ملف كشف حساب أو إسقاطه هنا" class="group cursor-pointer rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-5 py-8 text-center transition duration-200 hover:border-blue-400 hover:bg-blue-50/50 sm:px-8">
+            <input type="file" id="excelFile" accept=".xlsx,.xls,.csv,text/csv" class="sr-only" />
+            <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-100 text-blue-700 transition group-hover:scale-105">
+              <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14.5v4A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-4"/></svg>
+            </div>
+            <p id="uploadText" class="font-bold text-slate-800">اسحب الملف إلى هنا</p>
+            <p class="mt-1 text-sm text-slate-500">أو <span class="font-semibold text-blue-700 underline decoration-blue-300 underline-offset-4">تصفّح من جهازك</span></p>
+            <p class="mt-4 text-xs text-slate-400">ملفات Excel وCSV فقط</p>
+          </div>
+
+          <section id="mappingPanel" class="mt-5 hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="mappingTitle">
+            <div class="mb-4">
+              <h3 id="mappingTitle" class="font-bold text-slate-900">راجع ربط الأعمدة</h3>
+              <p id="mappingHint" class="mt-1 text-xs leading-5 text-slate-500"></p>
+            </div>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <label class="text-xs font-semibold text-slate-700">عمود التاريخ
+                <select id="dateColumn" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"></select>
+              </label>
+              <label class="text-xs font-semibold text-slate-700">عمود وصف العملية
+                <select id="descriptionColumn" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"></select>
+              </label>
+              <label class="text-xs font-semibold text-slate-700">عمود المدين أو السحب
+                <select id="debitColumn" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"></select>
+              </label>
+              <label class="text-xs font-semibold text-slate-700">عمود الدائن أو الإيداع
+                <select id="creditColumn" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"></select>
+              </label>
+              <label class="text-xs font-semibold text-slate-700">عمود المبلغ الموحد
+                <select id="amountColumn" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"></select>
+              </label>
+              <label class="text-xs font-semibold text-slate-700">عمود نوع العملية
+                <select id="typeColumn" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"></select>
+              </label>
+              <label class="text-xs font-semibold text-slate-700">طريقة تحديد المصروف
+                <select id="amountMode" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100">
+                  <option value="">اختر الطريقة</option>
+                  <option value="separate">استخدم عمود المدين/السحب</option>
+                  <option value="negative">في عمود مبلغ واحد: السالب مصروف</option>
+                  <option value="positive">في عمود مبلغ واحد: الموجب مصروف</option>
+                  <option value="type">حدّد المصروف من نوع العملية</option>
+                </select>
+              </label>
+              <label class="text-xs font-semibold text-slate-700">ترتيب التاريخ عند غموضه
+                <select id="dateOrder" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100">
+                  <option value="dmy">يوم / شهر / سنة</option>
+                  <option value="mdy">شهر / يوم / سنة</option>
+                </select>
+              </label>
+            </div>
+            <p class="mt-3 text-xs leading-5 text-slate-500">إذا كان الملف يستخدم مبلغًا واحدًا موجبًا بلا عمود نوع أو إشارة واضحة، اختر الطريقة الصحيحة بنفسك. لا تعتمد على التخمين.</p>
+            <div id="previewSummary" class="mt-4 rounded-xl bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800 ring-1 ring-blue-200" aria-live="polite"></div>
+            <section id="categorySummary" class="mt-4 hidden overflow-hidden rounded-xl border border-slate-200 bg-white" aria-label="ملخص المصروفات حسب الفئة">
+              <div class="border-b border-slate-100 px-4 py-3">
+                <h4 class="text-sm font-bold text-slate-800">ملخص الفئات</h4>
+                <p class="mt-1 text-xs text-slate-500">تصنيف تلقائي من وصف المعاملة؛ راجع «غير مصنف» يدويًا.</p>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-right text-xs sm:text-sm">
+                  <thead class="bg-slate-50 text-slate-500"><tr><th class="px-4 py-2 font-semibold">الفئة</th><th class="px-4 py-2 font-semibold">عدد العمليات</th><th class="px-4 py-2 font-semibold">المجموع</th></tr></thead>
+                  <tbody id="categorySummaryRows" class="divide-y divide-slate-100 text-slate-700"></tbody>
+                </table>
+              </div>
+            </section>
+            <div id="previewRows" class="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-100 bg-white px-3" aria-label="معاينة العمليات"></div>
+          </section>
+
+          <button id="processBtn" type="button" disabled class="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3.5 font-bold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg>
+            تنزيل ملف المصروفات الموحد
+          </button>
+          <div id="status" role="status" aria-live="polite" class="mt-4 hidden rounded-xl px-4 py-3 text-sm font-semibold"></div>
+          <p class="mt-4 text-center text-xs leading-5 text-slate-400">لا يتم رفع كشف الحساب إلى خادم؛ تتم معالجته محليًا في المتصفح.</p>
+        </div>
+
+        <aside class="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 sm:p-6">
+          <div class="mb-4 flex items-center gap-3">
+            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 12 4 4L19 6"/></svg>
+            </span>
+            <div><h2 class="font-bold text-slate-900">اكتشاف مع مراجعة</h2><p class="text-xs text-slate-500">أسماء الأعمدة قد تختلف بين الملفات</p></div>
+          </div>
+          <ul class="space-y-3 text-sm leading-6 text-slate-600">
+            <li class="flex gap-2"><span class="mt-0.5 font-bold text-emerald-600">✓</span><span>يحاول التعرف على أسماء عربية وإنجليزية للتاريخ والوصف والمدين والدائن.</span></li>
+            <li class="flex gap-2"><span class="mt-0.5 font-bold text-emerald-600">✓</span><span>يعرض عينة قبل التنزيل لتراجع المبالغ والعمليات المستخرجة.</span></li>
+            <li class="flex gap-2"><span class="mt-0.5 font-bold text-emerald-600">✓</span><span>يتعامل مع الأرقام العربية وبعض صيغ الفواصل والعملات.</span></li>
+          </ul>
+          <div class="my-5 h-px bg-slate-200"></div>
+          <h3 class="mb-3 text-sm font-bold text-slate-800">الأعمدة الناتجة</h3>
+          <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <table class="w-full text-right text-xs sm:text-sm">
+              <thead class="bg-slate-100 text-slate-600"><tr><th class="px-3 py-2.5 font-semibold">الحقل</th><th class="px-3 py-2.5 font-semibold">المصدر</th></tr></thead>
+              <tbody class="divide-y divide-slate-100 text-slate-700">
+                <tr><td class="px-3 py-2.5 font-semibold">المبلغ</td><td class="px-3 py-2.5">مدين / سحب</td></tr>
+                <tr><td class="px-3 py-2.5 font-semibold">الفئة</td><td class="px-3 py-2.5">غير مصنف</td></tr>
+                <tr><td class="px-3 py-2.5 font-semibold">التاريخ</td><td class="px-3 py-2.5">عمود التاريخ المختار</td></tr>
+                <tr><td class="px-3 py-2.5 font-semibold">الملاحظات</td><td class="px-3 py-2.5">الوصف المختار</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="mt-4 text-xs leading-5 text-slate-500">هذه خطوة دعم عامة وليست اعتمادًا نهائيًا لكل بنك. نضيف ملف تعريف خاصًا بالبنك بعد اختباره على عينة اصطناعية أو منزوعة البيانات الشخصية.</p>
+        </aside>
+      </div>
+      <footer class="border-t border-slate-100 px-6 py-4 text-center text-xs text-slate-400 sm:px-10">محول المصاريف · بياناتك تبقى على جهازك</footer>
+    </section>
+  </main>
+
+  <script src="bank-parser.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
