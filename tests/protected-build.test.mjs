@@ -1,0 +1,21 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { APP_HTML_BY_PRODUCT, APP_VERSION_BY_PRODUCT } from "../netlify/lib/app-html.mjs";
+
+test("protected build exports separate versioned HTML for both products", () => {
+  assert.match(APP_HTML_BY_PRODUCT.budget, /إدارة ميزانيتي/);
+  assert.match(APP_HTML_BY_PRODUCT["expense-analyzer"], /محول المصاريف/);
+  assert.match(APP_VERSION_BY_PRODUCT.budget, /^[a-f0-9]{12}$/);
+  assert.match(APP_VERSION_BY_PRODUCT["expense-analyzer"], /^[a-f0-9]{12}$/);
+  assert.notEqual(APP_VERSION_BY_PRODUCT.budget, APP_VERSION_BY_PRODUCT["expense-analyzer"]);
+});
+
+test("analyzer scripts are inlined and source files are outside public", () => {
+  const analyzer = APP_HTML_BY_PRODUCT["expense-analyzer"];
+  assert.doesNotMatch(analyzer, /src=["'](?:\.\/)?(?:app|bank-parser)\.js["']/);
+  assert.match(analyzer, /BankStatementParser/);
+  assert.match(analyzer, /processAndDownload/);
+  assert.equal(existsSync("public/analyzer/app.js"), false);
+  assert.equal(existsSync("public/analyzer/bank-parser.js"), false);
+});

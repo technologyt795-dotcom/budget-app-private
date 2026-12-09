@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0f172a">
 <title>إدارة ميزانيتي — تفعيل</title>
-<link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="vendor/tajawal.css">
+<link rel="manifest" href="/manifest.json">
+<link rel="stylesheet" href="/vendor/tajawal.css">
 <style>
   *{box-sizing:border-box;margin:0;padding:0;font-family:"Tajawal",sans-serif}
   html,body{height:100%}
@@ -48,6 +48,10 @@
 <script>
 (function () {
   "use strict";
+  var path = window.location.pathname.replace(/\/+$/, "") || "/";
+  var PRODUCT = path === "/analyzer" || path === "/analyzer/index.html" ? "expense-analyzer" : "budget";
+  var LICENSE_KEY = PRODUCT === "budget" ? "license" : "license:" + PRODUCT;
+  var PRODUCT_NAME = PRODUCT === "budget" ? "نظام إدارة ميزانيتي" : "محلل كشف الحساب";
   var SUPPORT = "إنستغرام: mizania.app";
   var DB = "bm_license_db", STORE = "kv";
 
@@ -109,7 +113,7 @@
       var r = await fetch("/api/unlock", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ mode: mode, code: code, device: device }),
+        body: JSON.stringify({ mode: mode, code: code, device: device, product: PRODUCT }),
         cache: "no-store",
         signal: ctrl.signal
       });
@@ -124,6 +128,7 @@
       case "revoked": return "تم إيقاف هذا الكود. تواصل مع الدعم.";
       case "limit": return "وصل هذا الكود للحد الأقصى من الأجهزة. تواصل مع الدعم لإعادة التعيين.";
       case "reset": return "تمت إعادة تعيين الأجهزة لهذا الكود. أدخل الكود مرة أخرى للتفعيل.";
+      case "product_not_allowed": return "هذا الكود لا يتضمن صلاحية هذا المنتج. استخدم كود المنتج أو الباقة المناسب.";
       default: return "الكود غير صحيح. تأكد من كتابته كما وصلك.";
     }
   }
@@ -141,6 +146,10 @@
   var input = document.getElementById("code");
   var btn = document.getElementById("btn");
   var msg = document.getElementById("msg");
+  document.title = PRODUCT_NAME + " — تفعيل";
+  document.querySelector("#gate h1").textContent = "فعّل " + PRODUCT_NAME;
+  document.querySelector("#gate .lead").textContent = "أدخل كود التفعيل الذي وصلك بعد الشراء. يعمل الكود على هذا المنتج أو على منتجات الباقة المضمنة فيه.";
+  document.querySelector("#gate .logo").textContent = PRODUCT === "budget" ? "💰" : "📊";
   document.getElementById("help").textContent = "لم يصلك كود أو واجهتك مشكلة؟ تواصل معنا عبر " + SUPPORT;
 
   function setMsg(text, kind) { msg.textContent = text || ""; msg.className = kind || "err"; }
@@ -165,8 +174,8 @@
       var device = await getDevice();
       var r = await call("unlock", code, device, 20000);
       if (r.status === 200 && r.data.html) {
-        var lic = { code: code, html: r.data.html, version: r.data.version };
-        try { await idbSet("license", lic); } catch (err) {}
+        var lic = { code: code, product: PRODUCT, html: r.data.html, version: r.data.version };
+        try { await idbSet(LICENSE_KEY, lic); } catch (err) {}
         launch(lic.html);
         return;
       }
@@ -180,7 +189,7 @@
   async function start() {
     var device = await getDevice();
     var lic = null;
-    try { lic = await idbGet("license"); } catch (e) {}
+    try { lic = await idbGet(LICENSE_KEY); } catch (e) {}
 
     if (lic && lic.html && lic.code) {
       if (navigator.onLine !== false) {
@@ -190,12 +199,12 @@
             if (v.data.version !== lic.version) {
               var f = await call("unlock", lic.code, device, 15000);
               if (f.status === 200 && f.data.html) {
-                lic = { code: lic.code, html: f.data.html, version: f.data.version };
-                try { await idbSet("license", lic); } catch (e) {}
+                lic = { code: lic.code, product: PRODUCT, html: f.data.html, version: f.data.version };
+                try { await idbSet(LICENSE_KEY, lic); } catch (e) {}
               }
             }
           } else if (v.status === 403) {
-            try { await idbDel("license"); } catch (e) {}
+            try { await idbDel(LICENSE_KEY); } catch (e) {}
             showGate(messageFor(v.data && v.data.error));
             return;
           }
