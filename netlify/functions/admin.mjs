@@ -91,10 +91,23 @@ export default async (req) => {
     return reply({ ok: true, items });
   }
 
+  if (action === "delete_all") {
+    const keys = [];
+    for await (const page of store.list({ paginate: true })) {
+      for (const b of page.blobs) keys.push(b.key);
+    }
+    await Promise.all(keys.map((key) => store.delete(key)));
+    return reply({ ok: true, deleted: keys.length });
+  }
+
   const code = normalize(body.code);
   const rec = code.length === 16 ? await store.get(code, { type: "json" }) : null;
   if (!rec) return reply({ error: "not_found" }, 404);
 
+  if (action === "delete") {
+    await store.delete(code);
+    return reply({ ok: true });
+  }
   if (action === "revoke") rec.revoked = true;
   else if (action === "restore") rec.revoked = false;
   else if (action === "reset") rec.devices = [];
