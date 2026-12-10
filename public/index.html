@@ -108,14 +108,35 @@
     try { localStorage.removeItem(k); } catch (e) {}
   }
 
+  /* ---------- حفظ صغير عبر Cookie عند تعطل تخزين المتصفح ---------- */
+  var COOKIE_CODE_KEY = "bm_license_code_" + PRODUCT;
+  var COOKIE_DEVICE_KEY = "bm_license_device";
+  function cookieGet(k) {
+    try {
+      var prefix = encodeURIComponent(k) + "=";
+      var item = document.cookie.split("; ").find(function (part) { return part.indexOf(prefix) === 0; });
+      return item ? decodeURIComponent(item.slice(prefix.length)) : "";
+    } catch (e) { return ""; }
+  }
+  function cookieSet(k, value) {
+    try {
+      document.cookie = encodeURIComponent(k) + "=" + encodeURIComponent(value) + "; Max-Age=31536000; Path=/; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
+    } catch (e) {}
+  }
+  function cookieDel(k) {
+    try { document.cookie = encodeURIComponent(k) + "=; Max-Age=0; Path=/; SameSite=Lax"; } catch (e) {}
+  }
+
   /* ---------- معرّف الجهاز ---------- */
   async function getDevice() {
     var d = null;
     try { d = localStorage.getItem("lic_device"); } catch (e) {}
     if (!d) { try { d = await idbGet("device"); } catch (e) {} }
+    if (!d) d = cookieGet(COOKIE_DEVICE_KEY);
     if (!d) d = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2);
     try { localStorage.setItem("lic_device", d); } catch (e) {}
     try { await idbSet("device", d); } catch (e) {}
+    cookieSet(COOKIE_DEVICE_KEY, d);
     return d;
   }
 
@@ -191,6 +212,7 @@
         var lic = { code: code, product: PRODUCT, html: r.data.html, version: r.data.version };
         try { await idbSet(LICENSE_KEY, lic); } catch (err) {}
         localSet(LICENSE_KEY, lic);
+        cookieSet(COOKIE_CODE_KEY, code);
         launch(lic.html);
         return;
       }
@@ -206,6 +228,20 @@
     var lic = null;
     try { lic = await idbGet(LICENSE_KEY); } catch (e) {}
     if (!lic) lic = localGet(LICENSE_KEY);
+
+    if (!lic) {
+      var savedCode = cookieGet(COOKIE_CODE_KEY);
+      if (savedCode) {
+        try {
+          var restored = await call("unlock", savedCode, device, 15000);
+          if (restored.status === 200 && restored.data.html) {
+            lic = { code: savedCode, product: PRODUCT, html: restored.data.html, version: restored.data.version };
+            try { await idbSet(LICENSE_KEY, lic); } catch (e) {}
+            localSet(LICENSE_KEY, lic);
+          }
+        } catch (e) { /* سيظهر نموذج التفعيل إذا تعذر الاستعادة */ }
+      }
+    }
 
     if (lic && lic.html && lic.code) {
       if (navigator.onLine !== false) {
@@ -223,6 +259,7 @@
           } else if (v.status === 403) {
             try { await idbDel(LICENSE_KEY); } catch (e) {}
             localDel(LICENSE_KEY);
+            cookieDel(COOKIE_CODE_KEY);
             showGate(messageFor(v.data && v.data.error));
             return;
           }
