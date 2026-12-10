@@ -20,6 +20,7 @@
   let headerCells = [];
   let fileLoadId = 0;
   let pdfjsPromise = null;
+  let specializedResult = null;
   const PDFJS_VERSION = '6.5.438';
   const MAX_PDF_SIZE_BYTES = 25 * 1024 * 1024;
   const MAX_PDF_PAGES = 100;
@@ -80,6 +81,7 @@
     selectedFile = file;
     const requestId = ++fileLoadId;
     rawRows = [];
+    specializedResult = null;
     mappingPanel.classList.add('hidden');
     processBtn.disabled = true;
     uploadText.textContent = `تم اختيار: ${file.name}`;
@@ -156,6 +158,16 @@
         return;
       }
 
+      const pdfLines = Parser.pdfPagesToTextLines(pages);
+      if (Parser.isANBProfile(pdfLines)) {
+        const anbResult = Parser.parseANBTextLines(pdfLines, { dateOrder: dateOrder.value });
+        if (anbResult.records.length > 0) {
+          prepareSpecializedResult(anbResult);
+          showStatus(`تعرّفنا على تنسيق ANB واستخرجنا ${anbResult.records.length} عملية مصروف.`, 'success');
+          return;
+        }
+      }
+
       const rows = Parser.pdfPagesToRows(pages);
       if (!rows.length || Parser.findHeaderRow(rows).score === 0) {
         showStatus('استخرجنا نص PDF، لكن لم نتعرف على صف عناوين جدول المعاملات. جرّب Excel أو CSV، أو أرسل عينة PDF منزوعة البيانات لاختبار تنسيقها.', 'error');
@@ -180,6 +192,7 @@
   }
 
   function prepareRows(rows, sourceKind) {
+    specializedResult = null;
     rawRows = rows;
     const detected = Parser.findHeaderRow(rawRows);
     headerRowIndex = detected.index;
@@ -195,6 +208,21 @@
     } else {
       mappingHint.textContent = 'لم نتعرف تلقائيًا على عناوين الأعمدة. اخترها يدويًا من القوائم؛ لن نخمن اتجاه المبلغ.';
     }
+    mappingPanel.classList.remove('hidden');
+    updatePreview();
+  }
+
+  function prepareSpecializedResult(result) {
+    specializedResult = result;
+    rawRows = [
+      ['التاريخ', 'المبلغ', 'الوصف'],
+      ...(result.records || []).map(record => [record.date, record.amount, record.description])
+    ];
+    headerRowIndex = 0;
+    headerCells = rawRows[0];
+    populateColumnSelectors(headerCells, { date: 0, description: 2, debit: -1, credit: -1, amount: 1, type: -1 });
+    amountMode.value = 'positive';
+    mappingHint.textContent = `تم التعرف تلقائيًا على تخطيط ANB ذي الأسطر المتعددة، وربط تاريخ العملية بتاريخ التنفيذ. عُرضت المصروفات فقط مع حجب الأرقام الحساسة.`;
     mappingPanel.classList.remove('hidden');
     updatePreview();
   }
@@ -261,6 +289,7 @@
   }
 
   function analyzeCurrent() {
+    if (specializedResult) return { error: '', result: specializedResult };
     const options = currentOptions();
     const error = mappingError(options);
     if (error) return { error, result: null };
@@ -282,7 +311,10 @@
 
     const { records, skipped, ambiguous, categorySummary: summary } = analysis.result;
     const ambiguousText = ambiguous ? ` ويوجد ${ambiguous} صفًا لم يُحدد اتجاهه واستُبعد.` : '';
-    previewSummary.textContent = `معاينة: ${records.length} عملية مصروف، واستُبعد ${skipped} صفًا غير مطابق.${ambiguousText}`;
+    const depositsText = analysis.result.profile === 'anb' && analysis.result.deposits
+      ? ` وتم تجاهل ${analysis.result.deposits} إيداع/استرداد.`
+      : '';
+    previewSummary.textContent = `معاينة: ${records.length} عملية مصروف، واستُبعد ${skipped} صفًا غير مطابق.${depositsText}${ambiguousText}`;
     previewSummary.className = 'mt-4 rounded-xl bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800 ring-1 ring-blue-200';
 
     categorySummaryRows.replaceChildren();

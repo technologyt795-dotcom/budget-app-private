@@ -15,6 +15,8 @@ test("analyzer scripts are inlined and source files are outside public", () => {
   const analyzer = APP_HTML_BY_PRODUCT["expense-analyzer"];
   assert.doesNotMatch(analyzer, /src=["'](?:\.\/)?(?:app|bank-parser)\.js["']/);
   assert.match(analyzer, /BankStatementParser/);
+  assert.match(analyzer, /parseANBTextLines/);
+  assert.match(analyzer, /تعرّفنا على تنسيق ANB/);
   assert.match(analyzer, /processAndDownload/);
   assert.equal(existsSync("public/analyzer/app.js"), false);
   assert.equal(existsSync("public/analyzer/bank-parser.js"), false);
