@@ -108,27 +108,53 @@
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = event => {
-      if (requestId !== fileLoadId) return;
+    readSpreadsheetFile(file, requestId);
+  }
+
+  async function readFileBytes(file) {
+    if (!file || !file.size) throw new Error('empty-file');
+    if (typeof file.arrayBuffer === 'function') {
       try {
-        const workbook = XLSX.read(new Uint8Array(event.target.result), { type: 'array', cellDates: false });
-        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-        const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
-        if (!rows.length) {
-          showStatus('الملف فارغ أو لا يحتوي صفوفًا قابلة للقراءة.', 'error');
-          return;
-        }
-        prepareRows(rows, 'spreadsheet');
-      } catch (error) {
-        console.error(error);
-        showStatus('تعذر قراءة هذا الملف. جرّب حفظه بصيغة Excel أو CSV بترميز UTF-8.', 'error');
-      }
-    };
-    reader.onerror = () => {
-      if (requestId === fileLoadId) showStatus('تعذرت قراءة الملف من جهازك. حاول اختياره مرة أخرى.', 'error');
-    };
-    reader.readAsArrayBuffer(file);
+        return await Promise.race([
+          file.arrayBuffer(),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('read-timeout')), 30000))
+        ]);
+      } catch (_) { /* Safari بعض ملفات Files قد يحتاج FileReader بدل arrayBuffer. */ }
+    }
+    return await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      const timer = setTimeout(() => {
+        try { reader.abort(); } catch (_) {}
+        reject(new Error('read-timeout'));
+      }, 30000);
+      reader.onload = event => { clearTimeout(timer); resolve(event.target.result); };
+      reader.onerror = () => { clearTimeout(timer); reject(new Error('read-failed')); };
+      reader.onabort = () => { clearTimeout(timer); reject(new Error('read-aborted')); };
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  async function readSpreadsheetFile(file, requestId) {
+    try {
+      const bytes = await readFileBytes(file);
+      if (requestId !== fileLoadId) return;
+      showStatus('جارٍ تحليل محتوى Excel محليًا…', 'info');
+      const workbook = XLSX.read(new Uint8Array(bytes), { type: 'array', cellDates: false, WTF: true });
+      const firstSheet = workbook.SheetNames && workbook.SheetNames[0];
+      if (!firstSheet) throw new Error('no-sheet');
+      const rows = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet], { header: 1, defval: '' });
+      if (!rows.length) throw new Error('empty-sheet');
+      prepareRows(rows, 'spreadsheet');
+    } catch (error) {
+      console.error(error);
+      if (requestId !== fileLoadId) return;
+      const message = error.message === 'empty-file'
+        ? 'الملف المختار فارغ أو لم يكتمل تنزيله من Google Drive.'
+        : error.message === 'read-timeout'
+          ? 'استغرقت قراءة الملف وقتًا طويلًا. نزّل الملف إلى جهازك ثم أعد اختياره.'
+          : 'تعذر تحليل ملف Excel. افتحه في Excel ثم احفظه بصيغة .xlsx وأعد اختياره.';
+      showStatus(message, 'error');
+    }
   }
 
   function loadPdfJs() {
