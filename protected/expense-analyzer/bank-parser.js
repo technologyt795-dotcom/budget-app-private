@@ -208,6 +208,92 @@
     })).sort((a, b) => b.total - a.total || a.category.localeCompare(b.category, 'ar'));
   }
 
+  function groupPdfTextItems(items) {
+    const positioned = (items || []).map(item => {
+      const transform = item && Array.isArray(item.transform) ? item.transform : [];
+      return {
+        text: String(item && item.str != null ? item.str : '').replace(/\s+/g, ' ').trim(),
+        x: Number(transform[4]),
+        y: Number(transform[5]),
+        width: Math.max(0, Number(item && item.width) || 0)
+      };
+    }).filter(item => item.text && Number.isFinite(item.x) && Number.isFinite(item.y))
+      .sort((a, b) => b.y - a.y || a.x - b.x);
+
+    const lines = [];
+    for (const item of positioned) {
+      const current = lines[lines.length - 1];
+      if (!current || Math.abs(current.y - item.y) > 3.5) {
+        lines.push({ y: item.y, items: [item] });
+      } else {
+        current.items.push(item);
+        current.y = current.items.reduce((sum, part) => sum + part.y, 0) / current.items.length;
+      }
+    }
+    return lines.map(line => ({
+      ...line,
+      items: line.items.sort((a, b) => a.x - b.x)
+    }));
+  }
+
+  function isPdfHeaderLine(line) {
+    const roles = new Set((line && line.items || [])
+      .map(item => classifyHeader(item.text))
+      .filter(Boolean));
+    const hasAmount = roles.has('debit') || roles.has('credit') || roles.has('amount');
+    return roles.has('date') && hasAmount;
+  }
+
+  function mapPdfLineToCells(line, anchors) {
+    const cells = anchors.map(() => '');
+    for (const item of line.items) {
+      const center = item.x + item.width / 2;
+      let nearest = 0;
+      let distance = Infinity;
+      for (let index = 0; index < anchors.length; index += 1) {
+        const candidate = Math.abs(center - anchors[index]);
+        if (candidate < distance) {
+          distance = candidate;
+          nearest = index;
+        }
+      }
+      cells[nearest] = cells[nearest] ? `${cells[nearest]} ${item.text}` : item.text;
+    }
+    return cells;
+  }
+
+  function pdfPagesToRows(pages) {
+    const rows = [];
+    let previousAnchors = null;
+
+    for (const pageItems of pages || []) {
+      const lines = groupPdfTextItems(pageItems);
+      if (!lines.length) continue;
+      const headerIndex = lines.findIndex(isPdfHeaderLine);
+
+      if (headerIndex >= 0) {
+        const headerLine = lines[headerIndex];
+        previousAnchors = headerLine.items.map(item => item.x + item.width / 2);
+        rows.push(headerLine.items.map(item => item.text));
+        for (let index = headerIndex + 1; index < lines.length; index += 1) {
+          const line = lines[index];
+          if (isPdfHeaderLine(line)) {
+            previousAnchors = line.items.map(item => item.x + item.width / 2);
+            rows.push(line.items.map(item => item.text));
+          } else {
+            rows.push(mapPdfLineToCells(line, previousAnchors));
+          }
+        }
+      } else if (previousAnchors) {
+        lines.forEach(line => rows.push(mapPdfLineToCells(line, previousAnchors)));
+      } else {
+        lines.forEach(line => rows.push(line.items.map(item => item.text)));
+      }
+    }
+
+    return rows.filter(row => row.some(cell => String(cell || '').trim()));
+  }
+
   function buildTransactions(rows, options) {
     const { headerIndex, columns, mode, dateOrder, dateIsHijri, spreadsheetLib } = options;
     const records = [];
@@ -250,7 +336,7 @@
     return { records, skipped, ambiguous, categorySummary: summarizeCategories(records) };
   }
 
-  const api = { normalizeText, classifyHeader, detectColumns, detectProfile, findHeaderRow, parseNumber, formatDate, isExpenseType, classifyExpenseCategory, summarizeCategories, buildTransactions };
+  const api = { normalizeText, classifyHeader, detectColumns, detectProfile, findHeaderRow, parseNumber, formatDate, isExpenseType, classifyExpenseCategory, summarizeCategories, pdfPagesToRows, buildTransactions };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.BankStatementParser = api;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));

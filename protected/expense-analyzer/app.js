@@ -18,6 +18,11 @@
   let rawRows = [];
   let headerRowIndex = 0;
   let headerCells = [];
+  let fileLoadId = 0;
+  let pdfjsPromise = null;
+  const PDFJS_VERSION = '6.5.438';
+  const MAX_PDF_SIZE_BYTES = 25 * 1024 * 1024;
+  const MAX_PDF_PAGES = 100;
 
   const selectors = {
     date: document.getElementById('dateColumn'),
@@ -40,7 +45,9 @@
     }
   });
   fileInput.addEventListener('change', event => {
-    if (event.target.files && event.target.files[0]) loadFile(event.target.files[0]);
+    const file = event.target.files && event.target.files[0];
+    event.target.value = '';
+    if (file) loadFile(file);
   });
   ['dragenter', 'dragover'].forEach(type => dropArea.addEventListener(type, event => {
     event.preventDefault();
@@ -60,47 +67,136 @@
   processBtn.addEventListener('click', processAndDownload);
 
   function loadFile(file) {
-    if (!/\.(xlsx|xls|csv)$/i.test(file.name)) {
-      showStatus('اختر ملفًا بامتداد .xlsx أو .xls أو .csv.', 'error');
+    const isPdf = /\.pdf$/i.test(file.name || '');
+    if (!isPdf && !/\.(xlsx|xls|csv)$/i.test(file.name || '')) {
+      showStatus('اختر ملفًا بامتداد .xlsx أو .xls أو .csv أو .pdf.', 'error');
       return;
     }
+    if (isPdf && file.size > MAX_PDF_SIZE_BYTES) {
+      showStatus('حجم ملف PDF أكبر من الحد المسموح به وهو 25 ميغابايت.', 'error');
+      return;
+    }
+
     selectedFile = file;
+    const requestId = ++fileLoadId;
     rawRows = [];
     mappingPanel.classList.add('hidden');
     processBtn.disabled = true;
     uploadText.textContent = `تم اختيار: ${file.name}`;
-    showStatus('جارٍ قراءة الملف محليًا في متصفحك…', 'info');
+    showStatus(isPdf ? 'جارٍ تجهيز قراءة PDF محليًا في متصفحك…' : 'جارٍ قراءة الملف محليًا في متصفحك…', 'info');
+
+    if (isPdf) {
+      loadPdfFile(file, requestId);
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = event => {
+      if (requestId !== fileLoadId) return;
       try {
         const workbook = XLSX.read(new Uint8Array(event.target.result), { type: 'array', cellDates: false });
         const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-        rawRows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
-        if (!rawRows.length) {
+        const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+        if (!rows.length) {
           showStatus('الملف فارغ أو لا يحتوي صفوفًا قابلة للقراءة.', 'error');
           return;
         }
-
-        const detected = Parser.findHeaderRow(rawRows);
-        headerRowIndex = detected.index;
-        headerCells = rawRows[headerRowIndex] || [];
-        populateColumnSelectors(headerCells, detected.columns);
-        const profile = Parser.detectProfile(headerCells);
-        mappingHint.textContent = profile === 'alrajhi'
-          ? `تعرّفنا على قالب الراجحي التجريبي الذي أرسلته في صف العناوين ${headerRowIndex + 1}. اخترنا التاريخ الميلادي والبيان وربطنا المدين والدائن؛ راجع المعاينة، فهذا تحقق للعناوين فقط.`
-          : detected.score > 0
-            ? `عثرنا مبدئيًا على صف العناوين رقم ${headerRowIndex + 1}. راجع الربط وطريقة تحديد المصروف قبل التنزيل.`
-            : 'لم نتعرف تلقائيًا على عناوين الأعمدة. اخترها يدويًا من القوائم؛ لن نخمن اتجاه المبلغ.';
-        mappingPanel.classList.remove('hidden');
-        updatePreview();
+        prepareRows(rows, 'spreadsheet');
       } catch (error) {
         console.error(error);
         showStatus('تعذر قراءة هذا الملف. جرّب حفظه بصيغة Excel أو CSV بترميز UTF-8.', 'error');
       }
     };
-    reader.onerror = () => showStatus('تعذرت قراءة الملف من جهازك. حاول اختياره مرة أخرى.', 'error');
+    reader.onerror = () => {
+      if (requestId === fileLoadId) showStatus('تعذرت قراءة الملف من جهازك. حاول اختياره مرة أخرى.', 'error');
+    };
     reader.readAsArrayBuffer(file);
+  }
+
+  function loadPdfJs() {
+    if (!pdfjsPromise) {
+      const cdnBase = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}`;
+      pdfjsPromise = import(`${cdnBase}/build/pdf.mjs`).then(pdfjs => {
+        pdfjs.GlobalWorkerOptions.workerSrc = `${cdnBase}/build/pdf.worker.mjs`;
+        return pdfjs;
+      }).catch(error => {
+        pdfjsPromise = null;
+        throw error;
+      });
+    }
+    return pdfjsPromise;
+  }
+
+  async function loadPdfFile(file, requestId) {
+    let loadingTask = null;
+    try {
+      const pdfjs = await loadPdfJs();
+      if (requestId !== fileLoadId) return;
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      loadingTask = pdfjs.getDocument({ data: bytes, isEvalSupported: false });
+      const pdf = await loadingTask.promise;
+      if (pdf.numPages > MAX_PDF_PAGES) throw new Error('too-many-pages');
+
+      const pages = [];
+      let extractedCharacters = 0;
+      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+        if (requestId !== fileLoadId) return;
+        showStatus(`جارٍ استخراج النص من صفحة ${pageNumber} من ${pdf.numPages}…`, 'info');
+        const page = await pdf.getPage(pageNumber);
+        const textContent = await page.getTextContent();
+        const items = (textContent.items || []).filter(item => item && typeof item.str === 'string' && item.str.trim());
+        extractedCharacters += items.reduce((total, item) => total + item.str.length, 0);
+        pages.push(items);
+        page.cleanup();
+      }
+
+      if (requestId !== fileLoadId) return;
+      if (extractedCharacters < 8) {
+        showStatus('لم نعثر على نص قابل للاستخراج. قد يكون الملف ممسوحًا ضوئيًا كصورة؛ قراءة الصور بتقنية OCR غير متاحة بعد.', 'error');
+        return;
+      }
+
+      const rows = Parser.pdfPagesToRows(pages);
+      if (!rows.length || Parser.findHeaderRow(rows).score === 0) {
+        showStatus('استخرجنا نص PDF، لكن لم نتعرف على صف عناوين جدول المعاملات. جرّب Excel أو CSV، أو أرسل عينة PDF منزوعة البيانات لاختبار تنسيقها.', 'error');
+        return;
+      }
+      prepareRows(rows, 'pdf');
+    } catch (error) {
+      console.error(error);
+      if (requestId !== fileLoadId) return;
+      if (error && error.name === 'PasswordException') {
+        showStatus('ملف PDF محمي بكلمة مرور. أزل الحماية محليًا ثم أعد اختياره.', 'error');
+      } else if (error && error.message === 'too-many-pages') {
+        showStatus(`يتجاوز الملف الحد الحالي (${MAX_PDF_PAGES} صفحة). قسّمه إلى ملفات أصغر ثم أعد المحاولة.`, 'error');
+      } else {
+        showStatus('تعذرت قراءة PDF. تأكد من سلامة الملف واتصال الإنترنت لتحميل مكتبة PDF.js، أو استخدم Excel أو CSV.', 'error');
+      }
+    } finally {
+      if (loadingTask) {
+        try { await loadingTask.destroy(); } catch (_) { /* The loading task may already be closed. */ }
+      }
+    }
+  }
+
+  function prepareRows(rows, sourceKind) {
+    rawRows = rows;
+    const detected = Parser.findHeaderRow(rawRows);
+    headerRowIndex = detected.index;
+    headerCells = rawRows[headerRowIndex] || [];
+    populateColumnSelectors(headerCells, detected.columns);
+    const profile = Parser.detectProfile(headerCells);
+    if (profile === 'alrajhi' && sourceKind === 'pdf') {
+      mappingHint.textContent = `تعرّفنا مبدئيًا على عناوين الراجحي في صف PDF رقم ${headerRowIndex + 1}. راجع مطابقة الأعمدة والمعاينة؛ لا يُعد ذلك اختبارًا نهائيًا لتنسيق PDF المصرفي.`;
+    } else if (profile === 'alrajhi') {
+      mappingHint.textContent = `تعرّفنا مبدئيًا على عناوين قالب الراجحي في صف ${headerRowIndex + 1}. راجع المعاينة؛ هذا تحقق للعناوين ولا يثبت صحة كل تنسيقات الملفات.`;
+    } else if (detected.score > 0) {
+      mappingHint.textContent = `عثرنا مبدئيًا على صف العناوين رقم ${headerRowIndex + 1}. راجع الربط وطريقة تحديد المصروف قبل التنزيل.`;
+    } else {
+      mappingHint.textContent = 'لم نتعرف تلقائيًا على عناوين الأعمدة. اخترها يدويًا من القوائم؛ لن نخمن اتجاه المبلغ.';
+    }
+    mappingPanel.classList.remove('hidden');
+    updatePreview();
   }
 
   function populateColumnSelectors(headers, detectedColumns) {
