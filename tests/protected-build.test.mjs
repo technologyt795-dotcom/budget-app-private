@@ -18,7 +18,8 @@ test("analyzer scripts are inlined and source files are outside public", () => {
   assert.match(analyzer, /parseANBTextLines/);
   assert.match(analyzer, /تعرّفنا على تنسيق ANB/);
   assert.match(analyzer, /application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet/);
-  assert.match(analyzer, /unpkg\.com\/xlsx@0\.18\.5/);
+  assert.match(analyzer, /src=\"\/vendor\/xlsx\.full\.min\.js\"/);
+  assert.match(analyzer, /cdn\.jsdelivr\.net\/npm\/xlsx@0\.18\.5/);
   assert.match(analyzer, /processAndDownload/);
   assert.equal(existsSync("public/analyzer/app.js"), false);
   assert.equal(existsSync("public/analyzer/bank-parser.js"), false);
