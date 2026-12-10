@@ -49,6 +49,7 @@
     </fieldset>
     <button id="create">إنشاء أكواد</button>
     <button id="list" class="sec">تحديث القائمة</button>
+    <button id="deleteAll" class="red">حذف جميع الأكواد</button>
   </div>
   <textarea id="out" readonly placeholder="الأكواد الجديدة تظهر هنا، انسخها وأرسل كل كود لمشترٍ واحد فقط"></textarea>
   <button id="copy" class="sec" style="margin-top:8px">نسخ الكل</button>
@@ -95,7 +96,8 @@
         return "<tr><td class='code'>" + esc(i.code) + "</td><td>" + esc(i.note) + "</td><td>" + productLabels(i.products) + "</td><td>" + i.devices + " / " + i.maxDevices +
           "</td><td>" + (i.revoked ? "<span class='bad'>موقوف</span>" : "<span class='ok'>فعّال</span>") + "</td><td>" +
           (i.revoked ? "<button class='sm sec' data-a='restore' data-c='" + esc(i.code) + "'>تفعيل</button> " : "<button class='sm red' data-a='revoke' data-c='" + esc(i.code) + "'>إيقاف</button> ") +
-          "<button class='sm sec' data-a='reset' data-c='" + esc(i.code) + "'>تصفير الأجهزة</button></td></tr>";
+          "<button class='sm sec' data-a='reset' data-c='" + esc(i.code) + "'>تصفير الأجهزة</button> " +
+          "<button class='sm red' data-a='delete' data-c='" + esc(i.code) + "'>حذف</button></td></tr>";
       }).join("");
       say(d.items.length + " كود", true);
     } catch (e) { say(e.message); }
@@ -112,9 +114,19 @@
     } catch (e) { say(e.message); }
   };
   $("list").onclick = load;
+  $("deleteAll").onclick = async function () {
+    if (!confirm("سيتم حذف جميع أكواد التفعيل نهائيًا ولا يمكن التراجع عن ذلك. هل تريد المتابعة؟")) return;
+    try {
+      var d = await api({ action: "delete_all" });
+      $("out").value = "";
+      say("تم حذف " + d.deleted + " كود نهائيًا", true);
+      load();
+    } catch (e) { say(e.message); }
+  };
   $("copy").onclick = function () { $("out").select(); document.execCommand("copy"); say("تم النسخ", true); };
   $("rows").onclick = async function (e) {
     var b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.a === "delete" && !confirm("سيتم حذف هذا الكود نهائيًا ولا يمكن التراجع عنه. هل تريد المتابعة؟")) return;
     try { await api({ action: b.dataset.a, code: b.dataset.c }); load(); } catch (err) { say(err.message); }
   };
 })();
