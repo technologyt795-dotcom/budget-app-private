@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js'"></script>
   <style>
     body { font-family: 'Tajawal', 'Segoe UI', Tahoma, sans-serif; }
     .drop-active { border-color: #2563eb !important; background: #eff6ff !important; transform: scale(1.01); }
@@ -55,7 +55,7 @@
           </div>
 
           <div id="dropArea" role="button" tabindex="0" aria-label="اختيار ملف كشف حساب أو إسقاطه هنا" class="group cursor-pointer rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-5 py-8 text-center transition duration-200 hover:border-blue-400 hover:bg-blue-50/50 sm:px-8">
-            <input type="file" id="excelFile" accept=".xlsx,.xls,.csv,.pdf,text/csv,application/pdf" class="sr-only" />
+            <input type="file" id="excelFile" accept=".xlsx,.xls,.csv,.pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv,application/pdf" class="sr-only" />
             <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-100 text-blue-700 transition group-hover:scale-105">
               <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14.5v4A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-4"/></svg>
             </div>

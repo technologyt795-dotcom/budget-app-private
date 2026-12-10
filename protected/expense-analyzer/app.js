@@ -68,8 +68,19 @@
   processBtn.addEventListener('click', processAndDownload);
 
   function loadFile(file) {
-    const isPdf = /\.pdf$/i.test(file.name || '');
-    if (!isPdf && !/\.(xlsx|xls|csv)$/i.test(file.name || '')) {
+    const fileName = String(file.name || '').trim();
+    const mimeType = String(file.type || '').toLowerCase();
+    const isPdf = /\.pdf$/i.test(fileName) || mimeType === 'application/pdf';
+    const isSpreadsheet = /\.(xlsx|xls|csv)$/i.test(fileName) || [
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.ms-excel',
+      'application/vnd.ms-excel.sheet.macroenabled.12',
+      'text/csv',
+      'application/csv',
+      'text/tab-separated-values',
+      'application/octet-stream'
+    ].includes(mimeType);
+    if (!isPdf && !isSpreadsheet) {
       showStatus('اختر ملفًا بامتداد .xlsx أو .xls أو .csv أو .pdf.', 'error');
       return;
     }
@@ -84,11 +95,16 @@
     specializedResult = null;
     mappingPanel.classList.add('hidden');
     processBtn.disabled = true;
-    uploadText.textContent = `تم اختيار: ${file.name}`;
+    uploadText.textContent = `تم اختيار: ${fileName || 'ملف كشف الحساب'}`;
     showStatus(isPdf ? 'جارٍ تجهيز قراءة PDF محليًا في متصفحك…' : 'جارٍ قراءة الملف محليًا في متصفحك…', 'info');
 
     if (isPdf) {
       loadPdfFile(file, requestId);
+      return;
+    }
+
+    if (!window.XLSX) {
+      showStatus('تعذر تحميل قارئ Excel. تحقق من اتصال الإنترنت ثم أعد تحميل الصفحة.', 'error');
       return;
     }
 
