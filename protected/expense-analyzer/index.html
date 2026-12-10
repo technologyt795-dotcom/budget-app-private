@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#f8fafc" />
-  <title>محول كشوف الحساب | Excel وCSV</title>
+  <title>محلل كشف الحساب | Excel وCSV وPDF نصي</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -42,7 +42,7 @@
           <div>
             <p class="mb-1 text-xs font-semibold tracking-wide text-blue-200">أداة محلية لمعالجة كشوف الحساب</p>
             <h1 class="text-2xl font-extrabold leading-tight sm:text-3xl">محول المصاريف</h1>
-            <p class="mt-2 max-w-2xl text-sm leading-6 text-blue-100/90 sm:text-base">استورد ملف Excel أو CSV، راجع ربط الأعمدة، ثم نزّل جدول المصروفات بصيغة موحدة.</p>
+            <p class="mt-2 max-w-2xl text-sm leading-6 text-blue-100/90 sm:text-base">استورد ملف Excel أو CSV أو PDF نصي، راجع ربط الأعمدة، ثم نزّل جدول المصروفات بصيغة موحدة.</p>
           </div>
         </div>
       </header>
@@ -51,17 +51,17 @@
         <div>
           <div class="mb-5">
             <h2 class="text-lg font-bold text-slate-900">ارفع كشف الحساب</h2>
-            <p class="mt-1 text-sm leading-6 text-slate-500">يدعم <span dir="ltr" class="font-semibold text-slate-700">.xlsx</span> و<span dir="ltr" class="font-semibold text-slate-700">.xls</span> و<span dir="ltr" class="font-semibold text-slate-700">.csv</span>. تتم القراءة والمعالجة داخل متصفحك.</p>
+            <p class="mt-1 text-sm leading-6 text-slate-500">يدعم <span dir="ltr" class="font-semibold text-slate-700">.xlsx</span> و<span dir="ltr" class="font-semibold text-slate-700">.xls</span> و<span dir="ltr" class="font-semibold text-slate-700">.csv</span> وملفات <span dir="ltr" class="font-semibold text-slate-700">.pdf</span> النصية. ملفات PDF الممسوحة ضوئيًا كصور لا تعمل بعد.</p>
           </div>
 
           <div id="dropArea" role="button" tabindex="0" aria-label="اختيار ملف كشف حساب أو إسقاطه هنا" class="group cursor-pointer rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-5 py-8 text-center transition duration-200 hover:border-blue-400 hover:bg-blue-50/50 sm:px-8">
-            <input type="file" id="excelFile" accept=".xlsx,.xls,.csv,text/csv" class="sr-only" />
+            <input type="file" id="excelFile" accept=".xlsx,.xls,.csv,.pdf,text/csv,application/pdf" class="sr-only" />
             <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-100 text-blue-700 transition group-hover:scale-105">
               <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14.5v4A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-4"/></svg>
             </div>
             <p id="uploadText" class="font-bold text-slate-800">اسحب الملف إلى هنا</p>
             <p class="mt-1 text-sm text-slate-500">أو <span class="font-semibold text-blue-700 underline decoration-blue-300 underline-offset-4">تصفّح من جهازك</span></p>
-            <p class="mt-4 text-xs text-slate-400">ملفات Excel وCSV فقط</p>
+            <p class="mt-4 text-xs text-slate-400">Excel وCSV وPDF نصي فقط — حتى 25 ميغابايت و100 صفحة</p>
           </div>
 
           <section id="mappingPanel" class="mt-5 hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="mappingTitle">
@@ -126,7 +126,7 @@
             تنزيل ملف المصروفات الموحد
           </button>
           <div id="status" role="status" aria-live="polite" class="mt-4 hidden rounded-xl px-4 py-3 text-sm font-semibold"></div>
-          <p class="mt-4 text-center text-xs leading-5 text-slate-400">لا يتم رفع كشف الحساب إلى خادم؛ تتم معالجته محليًا في المتصفح.</p>
+          <p class="mt-4 text-center text-xs leading-5 text-slate-400">لا يتم رفع كشف الحساب؛ تتم معالجته محليًا في متصفحك. عند اختيار PDF، يُحمّل المتصفح مكتبة PDF.js من jsDelivr.</p>
         </div>
 
         <aside class="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 sm:p-6">
