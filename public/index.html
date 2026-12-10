@@ -94,6 +94,20 @@
     });
   }
 
+  /* ---------- نسخة احتياطية للتخزين ---------- */
+  function localGet(k) {
+    try {
+      var raw = localStorage.getItem(k);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
+  function localSet(k, value) {
+    try { localStorage.setItem(k, JSON.stringify(value)); } catch (e) {}
+  }
+  function localDel(k) {
+    try { localStorage.removeItem(k); } catch (e) {}
+  }
+
   /* ---------- معرّف الجهاز ---------- */
   async function getDevice() {
     var d = null;
@@ -176,6 +190,7 @@
       if (r.status === 200 && r.data.html) {
         var lic = { code: code, product: PRODUCT, html: r.data.html, version: r.data.version };
         try { await idbSet(LICENSE_KEY, lic); } catch (err) {}
+        localSet(LICENSE_KEY, lic);
         launch(lic.html);
         return;
       }
@@ -190,6 +205,7 @@
     var device = await getDevice();
     var lic = null;
     try { lic = await idbGet(LICENSE_KEY); } catch (e) {}
+    if (!lic) lic = localGet(LICENSE_KEY);
 
     if (lic && lic.html && lic.code) {
       if (navigator.onLine !== false) {
@@ -201,10 +217,12 @@
               if (f.status === 200 && f.data.html) {
                 lic = { code: lic.code, product: PRODUCT, html: f.data.html, version: f.data.version };
                 try { await idbSet(LICENSE_KEY, lic); } catch (e) {}
+                localSet(LICENSE_KEY, lic);
               }
             }
           } else if (v.status === 403) {
             try { await idbDel(LICENSE_KEY); } catch (e) {}
+            localDel(LICENSE_KEY);
             showGate(messageFor(v.data && v.data.error));
             return;
           }
