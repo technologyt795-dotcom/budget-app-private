@@ -415,8 +415,15 @@
     records.forEach(record => exportData.push([record.amount, record.category || 'غير مصنف', record.date, record.description]));
     const worksheet = XLSX.utils.aoa_to_sheet(exportData);
     worksheet['!cols'] = [{ wch: 15 }, { wch: 18 }, { wch: 18 }, { wch: 45 }];
+    const manifest = XLSX.utils.aoa_to_sheet([
+      ['schema_version', 'budget_import_v1'],
+      ['source', 'statement_analyzer'],
+      ['export_type', 'expenses'],
+      ['exported_at', new Date().toISOString()],
+    ]);
     const output = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(output, worksheet, 'المصاريف');
+    XLSX.utils.book_append_sheet(output, manifest, 'manifest');
     XLSX.writeFile(output, 'مصاريف_مستوردة.xlsx');
 
     let message = `تم تجهيز ${records.length} عملية مصروف وتنزيل الملف بنجاح.`;

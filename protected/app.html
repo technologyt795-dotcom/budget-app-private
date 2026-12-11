@@ -1946,7 +1946,7 @@
             </div>
             <div class="excel-cols-hint" style="background:#eef2ff;border-color:#c7d2fe;color:#3730a3">
               <strong style="color:#4338ca">🔒 تتم القراءة داخل المتصفح</strong>
-              <br />الملف المطلوب: ملف <code>budget_import_v1</code> أو ملف المصروفات الذي تم تصديره من محلل كشف الحساب. لا ترفع ملف PDF أو كشف الحساب البنكي الأصلي في هذا القسم. المعاملات المتكررة المؤكدة تُتخطى، والتشابهات المحتملة تحتاج اختيارك.
+              <br />الملف المطلوب: ملف <code>budget_import_v1</code> الذي تم تصديره من محلل كشف الحساب، أو ملف المصروفات القديم الذي يحتوي على عمود «الملاحظات». لا يقبل هذا القسم ملف الدخل المباشر الذي يحتوي على عمود «الوصف»، ولا يقبل ملف PDF أو كشف الحساب البنكي الأصلي. المعاملات المتكررة المؤكدة تُتخطى، والتشابهات المحتملة تحتاج اختيارك.
             </div>
             <input type="file" id="budget-import-v1-input" class="btn-restore-file" accept=".xlsx,.xls,.csv" onchange="previewBudgetImport(event)" />
             <button type="button" class="btn btn-primary" style="margin-top:12px" onclick="document.getElementById('budget-import-v1-input').click()">
@@ -4328,8 +4328,8 @@
             if (["amount","category","date"].some(k => col[k] < 0) || col.description < 0) {
               toast("❌ الأعمدة الأساسية غير مكتملة؛ يلزم المبلغ والفئة والتاريخ والوصف/الملاحظات"); return;
             }
-            if (!manifest && !(headers.includes("المبلغ") && headers.includes("الفئة") && headers.includes("التاريخ") && (headers.includes("الملاحظات") || headers.includes("الوصف")))) {
-              toast("❌ الملف ليس قالب budget_import_v1 ولا قالب محلل المصروفات المعروف"); return;
+            if (!manifest && !(headers.includes("المبلغ") && headers.includes("الفئة") && headers.includes("التاريخ") && headers.includes("الملاحظات"))) {
+              toast("❌ الملف ليس ملف نتائج محلل كشف الحساب؛ استخدم ملف budget_import_v1 المُصدّر من المحلل"); return;
             }
             const sourceRows = [];
             for (let i=1;i<rows.length;i++) {
