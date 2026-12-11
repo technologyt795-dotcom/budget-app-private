@@ -4084,8 +4084,11 @@
           try {
             const wb = XLSX.read(e.target.result, { type: "array" });
             const analyzerManifest = typeof budgetManifest === "function" ? budgetManifest(wb) : null;
-            if (!isIncome && analyzerManifest && analyzerManifest.schema_version === "budget_import_v1") {
-              toast("❌ هذا ملف نتائج محلل كشف الحساب؛ ارفعه من بطاقة استيراد نتائج محلل كشف الحساب");
+            const firstSheetName = wb.SheetNames[0] || "";
+            const looksLikeLegacyAnalyzerExport = !analyzerManifest && !isIncome &&
+              (budgetNormalizeText(firstSheetName) === "المصاريف" || /مصاريف[_ -]?مستوردة|statement[ _-]?analyz/i.test(String(file.name || "")));
+            if (!isIncome && ((analyzerManifest && analyzerManifest.schema_version === "budget_import_v1") || looksLikeLegacyAnalyzerExport)) {
+              toast("❌ هذا يبدو ملف نتائج محلل كشف الحساب؛ ارفعه من بطاقة استيراد نتائج محلل كشف الحساب");
               event.target.value = "";
               return;
             }
