@@ -1948,7 +1948,7 @@
               يدعم قالب المحلل الحالي، كما يقبل إصدار budget_import_v1. المعاملات المتكررة المؤكدة تُتخطى، والتشابهات المحتملة تحتاج اختيارك.
             </div>
             <input type="file" id="budget-import-v1-input" class="btn-restore-file" accept=".xlsx,.xls,.csv" onchange="previewBudgetImport(event)" />
-            <button class="btn btn-primary" style="margin-top:12px" onclick="document.getElementById('budget-import-v1-input').click()">
+            <button type="button" class="btn btn-primary" style="margin-top:12px" onclick="document.getElementById('budget-import-v1-input').click()">
               📥 اختيار ملف كشف الحساب
             </button>
           </div>
@@ -4255,23 +4255,44 @@
           return !desc || !old || desc === old;
         });
       }
-      function previewBudgetImport(event) {
-        const file = event.target.files && event.target.files[0];
-        if (!file) return;
-        const input = event.target;
-        const reader = new FileReader();
-        reader.onload = function(e) {
+      async function readBudgetImportBytes(file) {
+        if (!file || !file.size) throw new Error("empty-file");
+        if (typeof file.arrayBuffer === "function") {
           try {
-            const wb = XLSX.read(e.target.result, {type:"array", cellDates:true});
+            return await Promise.race([
+              file.arrayBuffer(),
+              new Promise((_, reject) => setTimeout(() => reject(new Error("read-timeout")), 30000))
+            ]);
+          } catch (_) { /* بعض مزوّدي الملفات على الجوال يحتاجون FileReader */ }
+        }
+        return await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          const timer = setTimeout(() => {
+            try { reader.abort(); } catch (_) {}
+            reject(new Error("read-timeout"));
+          }, 30000);
+          reader.onload = e => { clearTimeout(timer); resolve(e.target.result); };
+          reader.onerror = () => { clearTimeout(timer); reject(new Error("read-failed")); };
+          reader.onabort = () => { clearTimeout(timer); reject(new Error("read-aborted")); };
+          reader.readAsArrayBuffer(file);
+        });
+      }
+      async function previewBudgetImport(event) {
+        const input = event && event.target;
+        const file = input && input.files && input.files[0];
+        if (!file) return;
+        try {
+          const bytes = await readBudgetImportBytes(file);
+          const wb = XLSX.read(new Uint8Array(bytes), {type:"array", cellDates:true, WTF:false});
             const manifest = budgetManifest(wb);
             if (manifest && manifest.schema_version && manifest.schema_version !== "budget_import_v1") {
-              toast("❌ إصدار القالب غير مدعوم: " + manifest.schema_version); input.value=""; return;
+              toast("❌ إصدار القالب غير مدعوم: " + manifest.schema_version); return;
             }
             const sheetName = wb.SheetNames.find(n => budgetNormalizeText(n) === "transactions")
               || wb.SheetNames.find(n => budgetNormalizeText(n) !== "manifest");
-            if (!sheetName) { toast("❌ لم أعثر على ورقة معاملات في الملف"); input.value=""; return; }
+            if (!sheetName) { toast("❌ لم أعثر على ورقة معاملات في الملف"); return; }
             const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], {header:1,defval:""});
-            if (rows.length < 2) { toast("❌ الملف لا يحتوي على معاملات"); input.value=""; return; }
+            if (rows.length < 2) { toast("❌ الملف لا يحتوي على معاملات"); return; }
             const headers = rows[0].map(h => budgetNormalizeText(h));
             const aliases = {
               amount:["amount","المبلغ"], category:["category","الفئة"], date:["transaction_date","date","التاريخ"],
@@ -4283,10 +4304,10 @@
             const col = {};
             Object.keys(aliases).forEach(k => col[k] = headers.findIndex(h => aliases[k].map(budgetNormalizeText).includes(h)));
             if (["amount","category","date"].some(k => col[k] < 0) || col.description < 0) {
-              toast("❌ الأعمدة الأساسية غير مكتملة؛ يلزم المبلغ والفئة والتاريخ والوصف/الملاحظات"); input.value=""; return;
+              toast("❌ الأعمدة الأساسية غير مكتملة؛ يلزم المبلغ والفئة والتاريخ والوصف/الملاحظات"); return;
             }
             if (!manifest && !(headers.includes("المبلغ") && headers.includes("الفئة") && headers.includes("التاريخ") && (headers.includes("الملاحظات") || headers.includes("الوصف")))) {
-              toast("❌ الملف ليس قالب budget_import_v1 ولا قالب محلل المصروفات المعروف"); input.value=""; return;
+              toast("❌ الملف ليس قالب budget_import_v1 ولا قالب محلل المصروفات المعروف"); return;
             }
             const sourceRows = [];
             for (let i=1;i<rows.length;i++) {
@@ -4323,10 +4344,18 @@
             });
             budgetImportDraft={items, manifest, fileName:file.name};
             showBudgetImportPreview();
-          } catch(err) { console.error(err); toast("❌ تعذر قراءة الملف؛ تحقق من سلامة ملف Excel وقالب الاستيراد"); }
-          input.value="";
-        };
-        reader.readAsArrayBuffer(file);
+        } catch(err) {
+          console.error("budget import error", err);
+          const message = err && err.message === "read-timeout"
+            ? "❌ استغرقت قراءة الملف وقتًا طويلًا؛ نزّله على الجهاز ثم أعد اختياره."
+            : err && err.message === "empty-file"
+              ? "❌ الملف فارغ أو لم يكتمل تنزيله من تطبيق الملفات."
+              : "❌ تعذر قراءة الملف؛ تحقق من سلامة ملف Excel وقالب الاستيراد. إذا استمر الخطأ أعد حفظه بصيغة XLSX.";
+          toast(message);
+        } finally {
+          // نمسح الحقل بعد انتهاء القراءة فقط؛ بعض متصفحات الجوال تفقد مرجع File عند مسحه مبكرًا.
+          if (input) input.value = "";
+        }
       }
       function showBudgetImportPreview() {
         const draft=budgetImportDraft; if (!draft) return;

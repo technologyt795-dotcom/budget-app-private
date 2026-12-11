@@ -27,3 +27,12 @@ test("analyzer scripts are inlined and source files are outside public", () => {
   assert.equal(existsSync("public/analyzer/app.js"), false);
   assert.equal(existsSync("public/analyzer/bank-parser.js"), false);
 });
+
+test("budget statement import keeps mobile file handles until parsing finishes", () => {
+  const budget = APP_HTML_BY_PRODUCT.budget;
+  assert.match(budget, /async function readBudgetImportBytes\(file\)/);
+  assert.match(budget, /async function previewBudgetImport\(event\)/);
+  assert.match(budget, /cellDates:true, WTF:false/);
+  assert.match(budget, /type="button" class="btn btn-primary"[^>]+onclick="document\.getElementById\('budget-import-v1-input'\)\.click\(\)"/);
+  assert.match(budget, /بعض متصفحات الجوال تفقد مرجع File/);
+});
