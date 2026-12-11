@@ -22,6 +22,7 @@ test("analyzer scripts are inlined and source files are outside public", () => {
   assert.match(analyzer, /cdn\.jsdelivr\.net\/npm\/xlsx@0\.18\.5/);
   assert.match(analyzer, /function readFileBytes\(file\)/);
   assert.match(analyzer, /function readSpreadsheetFile\(file, requestId\)/);
+  assert.match(analyzer, /WTF: false/);
   assert.match(analyzer, /processAndDownload/);
   assert.equal(existsSync("public/analyzer/app.js"), false);
   assert.equal(existsSync("public/analyzer/bank-parser.js"), false);

@@ -139,7 +139,9 @@
       const bytes = await readFileBytes(file);
       if (requestId !== fileLoadId) return;
       showStatus('جارٍ تحليل محتوى Excel محليًا…', 'info');
-      const workbook = XLSX.read(new Uint8Array(bytes), { type: 'array', cellDates: false, WTF: true });
+      // لا نستخدم WTF=true هنا؛ بعض ملفات XLS القديمة تحتوي سجلات اختيارية
+      // صحيحة لكنها تجعل SheetJS يرفض الملف بدل محاولة استخراج خلاياه.
+      const workbook = XLSX.read(new Uint8Array(bytes), { type: 'array', cellDates: false, WTF: false });
       const firstSheet = workbook.SheetNames && workbook.SheetNames[0];
       if (!firstSheet) throw new Error('no-sheet');
       const rows = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet], { header: 1, defval: '' });
