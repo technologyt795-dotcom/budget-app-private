@@ -1892,12 +1892,13 @@
           <div class="excel-import-section" id="excel-import-section">
           <div class="data-card" style="border: 2px solid #d1fae5">
             <div class="data-card-icon">📥</div>
-            <div class="data-card-title" style="color:#15803d">استيراد دخل من Excel</div>
+            <div class="data-card-title" style="color:#15803d">استيراد سجل دخل مباشر من Excel</div>
             <div class="data-card-desc">
-              استيراد سجلات دخل من ملف Excel. يُضاف تلقائياً للسجلات الموجودة ويُرتّب حسب التاريخ.
+              استخدم هذا الخيار لإضافة سجلات دخل مباشرة من ملف Excel مستقل. لا ترفع كشف الحساب البنكي أو ملف نتائج محلل كشف الحساب هنا؛ لاستيراد نتائج المحلل استخدم بطاقة «استيراد نتائج محلل كشف الحساب» أدناه.
             </div>
             <div class="excel-cols-hint">
-              <strong>📋 أسماء الأعمدة المطلوبة بالضبط:</strong>
+              <strong>📋 الملف المطلوب: ملف Excel لسجلات الدخل</strong>
+              <div style="margin-top:6px;color:#64748b">يجب أن يحتوي الملف على أسماء الأعمدة التالية بالضبط:</div>
               <div class="excel-cols-table">
                 <span class="excel-col-tag">المبلغ</span>
                 <span class="excel-col-tag">الفئة</span>
@@ -1908,7 +1909,7 @@
             </div>
             <input type="file" id="excel-income-input" class="btn-restore-file" accept=".xlsx,.xls" onchange="importExcel(event,'income')" />
             <button class="btn btn-primary" style="background:#15803d;border-color:#15803d;margin-top:10px" onclick="document.getElementById('excel-income-input').click()">
-              📥 رفع ملف Excel دخل
+              📥 اختيار ملف دخل Excel
             </button>
           </div>
 
