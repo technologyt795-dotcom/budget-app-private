@@ -3554,10 +3554,18 @@
         };
         const key = map[type];
         const items = getData(key);
+        const deleted = items.find((i) => i.id === id);
         setData(
           key,
           items.filter((i) => i.id !== id),
         );
+        if ((type === "income" || type === "expenses") && deleted && deleted.importKey) {
+          const ledger = getData(BUDGET_IMPORT_LEDGER_KEY, {});
+          if (ledger[deleted.importKey]) {
+            delete ledger[deleted.importKey];
+            setData(BUDGET_IMPORT_LEDGER_KEY, ledger);
+          }
+        }
         if (type === "income") renderIncomeTable();
         if (type === "expenses") renderExpenseTable();
         if (type === "savings") renderSavings();
@@ -4255,6 +4263,19 @@
           return !desc || !old || desc === old;
         });
       }
+      function budgetPruneImportLedger() {
+        const ledger = getData(BUDGET_IMPORT_LEDGER_KEY, {});
+        const liveKeys = new Set([
+          ...getData(KEYS.income, []),
+          ...getData(KEYS.expenses, [])
+        ].map(item => item && item.importKey).filter(Boolean));
+        const next = {};
+        Object.keys(ledger).forEach(key => { if (liveKeys.has(key)) next[key] = ledger[key]; });
+        if (Object.keys(next).length !== Object.keys(ledger).length) {
+          setData(BUDGET_IMPORT_LEDGER_KEY, next);
+        }
+        return next;
+      }
       async function readBudgetImportBytes(file) {
         if (!file || !file.size) throw new Error("empty-file");
         if (typeof file.arrayBuffer === "function") {
@@ -4324,7 +4345,7 @@
                 currency:col.currency>=0?String(r[col.currency]||manifest?.currency_default||"SAR").trim():(manifest?.currency_default||"SAR"),
                 needsReview:(budgetNormalizeText(rawCategory)==="غير مصنف" || (col.status>=0 && budgetNormalizeText(r[col.status])!=="classified")), error});
             }
-            const occurrence = new Map(), ledger = getData(BUDGET_IMPORT_LEDGER_KEY, {});
+            const occurrence = new Map(), ledger = budgetPruneImportLedger();
             const items = sourceRows.map(item => {
               if (item.error) return {...item, status:"invalid", importKey:"", route:"", selected:false};
               const identityBase = item.id
@@ -4575,6 +4596,7 @@
     setData(KEYS.expenses, []);
     setData(KEYS.savings, []);
     setData(KEYS.limits, {});
+    localStorage.removeItem(BUDGET_IMPORT_LEDGER_KEY);
     closeConfirm();
     toast("🗑 تم مسح جميع البيانات");
     renderEverything();

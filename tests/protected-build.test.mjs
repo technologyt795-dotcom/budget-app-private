@@ -35,4 +35,8 @@ test("budget statement import keeps mobile file handles until parsing finishes",
   assert.match(budget, /cellDates:true, WTF:false/);
   assert.match(budget, /type="button" class="btn btn-primary"[^>]+onclick="document\.getElementById\('budget-import-v1-input'\)\.click\(\)"/);
   assert.match(budget, /بعض متصفحات الجوال تفقد مرجع File/);
+  assert.match(budget, /function budgetPruneImportLedger\(\)/);
+  assert.match(budget, /const occurrence = new Map\(\), ledger = budgetPruneImportLedger\(\)/);
+  assert.match(budget, /localStorage\.removeItem\(BUDGET_IMPORT_LEDGER_KEY\)/);
+  assert.match(budget, /deleted\.importKey/);
 });
