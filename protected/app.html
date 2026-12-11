@@ -1939,17 +1939,17 @@
           <!-- Unified statement import v1 -->
           <div class="data-card" style="border:2px solid #c7d2fe;margin-bottom:20px">
             <div class="data-card-icon">🔗</div>
-            <div class="data-card-title" style="color:#4338ca">استيراد من محلل كشف الحساب</div>
+            <div class="data-card-title" style="color:#4338ca">استيراد نتائج محلل كشف الحساب</div>
             <div class="data-card-desc">
-              استورد ملف budget_import_v1 أو ملف المصروفات الحالي من محلل الكشف. ستظهر معاينة ومراجعة للتكرارات والفئات قبل حفظ أي سجل.
+              ارفع الملف الذي صدّرته من صفحة محلل كشف الحساب بعد مراجعة العمليات والتصنيفات. لا ترفع كشف الحساب البنكي الأصلي هنا. ستظهر معاينة ومراجعة للتكرارات والفئات قبل حفظ أي سجل.
             </div>
             <div class="excel-cols-hint" style="background:#eef2ff;border-color:#c7d2fe;color:#3730a3">
               <strong style="color:#4338ca">🔒 تتم القراءة داخل المتصفح</strong>
-              يدعم قالب المحلل الحالي، كما يقبل إصدار budget_import_v1. المعاملات المتكررة المؤكدة تُتخطى، والتشابهات المحتملة تحتاج اختيارك.
+              <br />الملف المطلوب: ملف <code>budget_import_v1</code> أو ملف المصروفات الذي تم تصديره من محلل كشف الحساب. لا ترفع ملف PDF أو كشف الحساب البنكي الأصلي في هذا القسم. المعاملات المتكررة المؤكدة تُتخطى، والتشابهات المحتملة تحتاج اختيارك.
             </div>
             <input type="file" id="budget-import-v1-input" class="btn-restore-file" accept=".xlsx,.xls,.csv" onchange="previewBudgetImport(event)" />
             <button type="button" class="btn btn-primary" style="margin-top:12px" onclick="document.getElementById('budget-import-v1-input').click()">
-              📥 اختيار ملف كشف الحساب
+              📥 اختيار ملف نتائج المحلل
             </button>
           </div>
 
