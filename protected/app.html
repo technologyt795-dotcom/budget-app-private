@@ -1916,12 +1916,13 @@
           <!-- Excel Import Expenses -->
           <div class="data-card" style="border: 2px solid #fde68a">
             <div class="data-card-icon">📥</div>
-            <div class="data-card-title" style="color:#92400e">استيراد مصاريف من Excel</div>
+            <div class="data-card-title" style="color:#92400e">استيراد سجل مصاريف مباشر من Excel</div>
             <div class="data-card-desc">
-              استيراد سجلات مصاريف من ملف Excel. يُضاف تلقائياً للسجلات الموجودة ويُرتّب حسب التاريخ.
+              استخدم هذا الخيار لإضافة سجلات مصاريف مباشرة من ملف Excel مستقل. لا ترفع ملف نتائج محلل كشف الحساب هنا؛ استخدم بطاقة «استيراد نتائج محلل كشف الحساب».
             </div>
             <div class="excel-cols-hint" style="background:#fffbeb;border-color:#fcd34d;color:#78350f">
-              <strong style="color:#92400e">📋 أسماء الأعمدة المطلوبة بالضبط:</strong>
+              <strong style="color:#92400e">📋 الملف المطلوب: ملف Excel لسجلات المصاريف المباشرة</strong>
+              <div style="margin-top:6px;color:#64748b">يجب أن يحتوي الملف على أسماء الأعمدة التالية بالضبط:</div>
               <div class="excel-cols-table">
                 <span class="excel-col-tag" style="background:#fef9c3;border-color:#fde047;color:#713f12">المبلغ</span>
                 <span class="excel-col-tag" style="background:#fef9c3;border-color:#fde047;color:#713f12">الفئة</span>
@@ -1932,7 +1933,7 @@
             </div>
             <input type="file" id="excel-expense-input" class="btn-restore-file" accept=".xlsx,.xls" onchange="importExcel(event,'expenses')" />
             <button class="btn btn-primary" style="background:#b45309;border-color:#b45309;margin-top:10px" onclick="document.getElementById('excel-expense-input').click()">
-              📥 رفع ملف Excel مصاريف
+              📥 اختيار ملف مصاريف Excel
             </button>
           </div>
           </div>
@@ -4082,6 +4083,12 @@
         reader.onload = function(e) {
           try {
             const wb = XLSX.read(e.target.result, { type: "array" });
+            const analyzerManifest = typeof budgetManifest === "function" ? budgetManifest(wb) : null;
+            if (!isIncome && analyzerManifest && analyzerManifest.schema_version === "budget_import_v1") {
+              toast("❌ هذا ملف نتائج محلل كشف الحساب؛ ارفعه من بطاقة استيراد نتائج محلل كشف الحساب");
+              event.target.value = "";
+              return;
+            }
             const ws = wb.Sheets[wb.SheetNames[0]];
             const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
             if (!rows || rows.length < 2) {
