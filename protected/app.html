@@ -1947,12 +1947,18 @@
             </div>
             <div class="excel-cols-hint" style="background:#eef2ff;border-color:#c7d2fe;color:#3730a3">
               <strong style="color:#4338ca">🔒 تتم القراءة داخل المتصفح</strong>
-              <br />الملف المطلوب: ملف <code>budget_import_v1</code> الذي تم تصديره من محلل كشف الحساب، سواء كان من نوع <code>expenses</code> أو <code>income</code>. يوجّه النظام معاملات الدخل إلى سجل الدخل والمصروفات إلى سجل المصروفات تلقائيًا، ثم يعرض معاينة للتكرارات والفئات قبل الحفظ. لا ترفع كشف الحساب البنكي الأصلي هنا.
+              <br />اختر الزر المطابق لنوع الملف الصادر من المحلل. يتأكد النظام من وسم التصدير قبل عرض المعاينة، ثم يراجع التكرارات والفئات قبل حفظ أي سجل. لا ترفع كشف الحساب البنكي الأصلي هنا.
             </div>
-            <input type="file" id="budget-import-v1-input" class="btn-restore-file" accept=".xlsx,.xls,.csv" onchange="previewBudgetImport(event)" />
-            <button type="button" class="btn btn-primary" style="margin-top:12px" onclick="document.getElementById('budget-import-v1-input').click()">
-              📥 اختيار ملف نتائج المحلل
-            </button>
+            <input type="file" id="budget-import-expenses-input" class="btn-restore-file" accept=".xlsx,.xls,.csv" onchange="previewBudgetImport(event,'expenses')" />
+            <input type="file" id="budget-import-income-input" class="btn-restore-file" accept=".xlsx,.xls,.csv" onchange="previewBudgetImport(event,'income')" />
+            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px">
+              <button type="button" class="btn btn-primary" style="background:#15803d;border-color:#15803d" onclick="document.getElementById('budget-import-income-input').click()">
+                📥 استيراد ملف الدخل الصادر من المحلل
+              </button>
+              <button type="button" class="btn btn-primary" style="background:#b45309;border-color:#b45309" onclick="document.getElementById('budget-import-expenses-input').click()">
+                📥 استيراد ملف المصروفات الصادر من المحلل
+              </button>
+            </div>
           </div>
 
           <!-- Clear -->
@@ -4314,7 +4320,7 @@
           reader.readAsArrayBuffer(file);
         });
       }
-      async function previewBudgetImport(event) {
+      async function previewBudgetImport(event, expectedType) {
         const input = event && event.target;
         const file = input && input.files && input.files[0];
         if (!file) return;
@@ -4324,6 +4330,12 @@
             const manifest = budgetManifest(wb);
             if (manifest && manifest.schema_version && manifest.schema_version !== "budget_import_v1") {
               toast("❌ إصدار القالب غير مدعوم: " + manifest.schema_version); return;
+            }
+            if (expectedType === "income" && (!manifest || manifest.schema_version !== "budget_import_v1" || manifest.export_type !== "income")) {
+              toast("❌ هذا ليس ملف دخل صادرًا من محلل كشف الحساب. اختر ملف دخل المحلل من الزر الأخضر."); return;
+            }
+            if (expectedType === "expenses" && manifest && manifest.schema_version === "budget_import_v1" && manifest.export_type !== "expenses") {
+              toast("❌ نوع الملف لا يطابق الزر. استخدم زر استيراد ملف الدخل الصادر من المحلل."); return;
             }
             const sheetName = wb.SheetNames.find(n => budgetNormalizeText(n) === "transactions")
               || wb.SheetNames.find(n => budgetNormalizeText(n) !== "manifest");
@@ -4354,8 +4366,9 @@
               const rawCategory=String(r[col.category] || "غير مصنف").trim() || "غير مصنف";
               const type=col.type >= 0 ? budgetType(r[col.type]) : "expense";
               let error="";
-              if (!Number.isFinite(amount) || amount === 0) error="المبلغ غير صالح";
-              else if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) error="التاريخ غير صالح";
+              if (expectedType && type !== (expectedType === "income" ? "income" : "expense")) error="نوع العملية لا يطابق زر الاستيراد المختار";
+              if (!error && (!Number.isFinite(amount) || amount === 0)) error="المبلغ غير صالح";
+              else if (!error && (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date))) error="التاريخ غير صالح";
               sourceRows.push({row:i+1, amount:Math.abs(amount), date, description, rawCategory, category:budgetCategory(type,rawCategory), type,
                 id:col.id>=0?String(r[col.id]||"").trim():"", account:col.account>=0?String(r[col.account]||manifest?.account_id||"default").trim():(manifest?.account_id||"default"),
                 currency:col.currency>=0?String(r[col.currency]||manifest?.currency_default||"SAR").trim():(manifest?.currency_default||"SAR"),

@@ -28,12 +28,15 @@ test("analyzer scripts are inlined and source files are outside public", () => {
   assert.equal(existsSync("public/analyzer/bank-parser.js"), false);
 });
 
-test("budget statement import keeps mobile file handles until parsing finishes", () => {
+test("budget statement import keeps mobile file handles and separates income and expense buttons", () => {
   const budget = APP_HTML_BY_PRODUCT.budget;
   assert.match(budget, /async function readBudgetImportBytes\(file\)/);
-  assert.match(budget, /async function previewBudgetImport\(event\)/);
+  assert.match(budget, /async function previewBudgetImport\(event, expectedType\)/);
   assert.match(budget, /cellDates:true, WTF:false/);
-  assert.match(budget, /type="button" class="btn btn-primary"[^>]+onclick="document\.getElementById\('budget-import-v1-input'\)\.click\(\)"/);
+  assert.match(budget, /budget-import-income-input/);
+  assert.match(budget, /budget-import-expenses-input/);
+  assert.match(budget, /استيراد ملف الدخل الصادر من المحلل/);
+  assert.match(budget, /استيراد ملف المصروفات الصادر من المحلل/);
   assert.match(budget, /بعض متصفحات الجوال تفقد مرجع File/);
   assert.match(budget, /function budgetPruneImportLedger\(\)/);
   assert.match(budget, /const occurrence = new Map\(\), ledger = budgetPruneImportLedger\(\)/);
@@ -51,10 +54,11 @@ test("analyzer exposes income review and marks the two exports distinctly", () =
   assert.match(analyzer, /classification === 'income'/);
 });
 
-test("unified analyzer import accepts both export types and routes income to the income ledger", () => {
+test("separate analyzer import buttons enforce the chosen export type", () => {
   const budget = APP_HTML_BY_PRODUCT.budget;
   assert.match(budget, /analyzerManifest\.export_type !== \(isIncome \? "income" : "expenses"\)/);
   assert.match(budget, /manifest && manifest\.schema_version && manifest\.schema_version !== "budget_import_v1"/);
+  assert.match(budget, /expectedType === "income" && \(!manifest \|\| manifest\.schema_version !== "budget_import_v1" \|\| manifest\.export_type !== "income"\)/);
+  assert.match(budget, /expectedType === "expenses" && manifest && manifest\.schema_version === "budget_import_v1" && manifest\.export_type !== "expenses"/);
   assert.match(budget, /item\.route = item\.type === "income" \? "income"/);
-  assert.match(budget, /سواء كان من نوع <code>expenses<\/code> أو <code>income<\/code>/);
 });
