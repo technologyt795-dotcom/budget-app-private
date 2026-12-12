@@ -230,9 +230,10 @@
     return text.match(/(?:[−+\-]\s*)?(?:\d{1,3}(?:[,.]\d{3})+|\d+)(?:[,.]\d{1,2})?/g) || [];
   }
 
-  function isANBProfile(lines) {
+  function isANBProfile(lines, fileName = '') {
     const text = normalizeText((lines || []).slice(0, 120).join(' '));
-    return text.includes('البنكالعربيالوطني') || text.includes('anb') ||
+    const file = normalizeText(fileName);
+    return text.includes('البنكالعربي') || text.includes('anb') || file.includes('العربي') || file.includes('anb') ||
       (text.includes('تاريخالعمليه') && text.includes('التنفيذ') && text.includes('الرصيد'));
   }
 
