@@ -51,8 +51,10 @@ test("analyzer exposes income review and marks the two exports distinctly", () =
   assert.match(analyzer, /classification === 'income'/);
 });
 
-test("income and expense imports reject analyzer exports with the opposite type", () => {
+test("unified analyzer import accepts both export types and routes income to the income ledger", () => {
   const budget = APP_HTML_BY_PRODUCT.budget;
   assert.match(budget, /analyzerManifest\.export_type !== \(isIncome \? "income" : "expenses"\)/);
-  assert.match(budget, /manifest\.export_type !== "expenses"/);
+  assert.match(budget, /manifest && manifest\.schema_version && manifest\.schema_version !== "budget_import_v1"/);
+  assert.match(budget, /item\.route = item\.type === "income" \? "income"/);
+  assert.match(budget, /سواء كان من نوع <code>expenses<\/code> أو <code>income<\/code>/);
 });

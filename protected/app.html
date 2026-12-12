@@ -1947,7 +1947,7 @@
             </div>
             <div class="excel-cols-hint" style="background:#eef2ff;border-color:#c7d2fe;color:#3730a3">
               <strong style="color:#4338ca">🔒 تتم القراءة داخل المتصفح</strong>
-              <br />الملف المطلوب: ملف <code>budget_import_v1</code> الذي تم تصديره من محلل كشف الحساب، أو ملف المصروفات القديم الذي يحتوي على عمود «الملاحظات». لا يقبل هذا القسم ملف الدخل المباشر الذي يحتوي على عمود «الوصف»، ولا يقبل ملف PDF أو كشف الحساب البنكي الأصلي. المعاملات المتكررة المؤكدة تُتخطى، والتشابهات المحتملة تحتاج اختيارك.
+              <br />الملف المطلوب: ملف <code>budget_import_v1</code> الذي تم تصديره من محلل كشف الحساب، سواء كان من نوع <code>expenses</code> أو <code>income</code>. يوجّه النظام معاملات الدخل إلى سجل الدخل والمصروفات إلى سجل المصروفات تلقائيًا، ثم يعرض معاينة للتكرارات والفئات قبل الحفظ. لا ترفع كشف الحساب البنكي الأصلي هنا.
             </div>
             <input type="file" id="budget-import-v1-input" class="btn-restore-file" accept=".xlsx,.xls,.csv" onchange="previewBudgetImport(event)" />
             <button type="button" class="btn btn-primary" style="margin-top:12px" onclick="document.getElementById('budget-import-v1-input').click()">
@@ -4324,9 +4324,6 @@
             const manifest = budgetManifest(wb);
             if (manifest && manifest.schema_version && manifest.schema_version !== "budget_import_v1") {
               toast("❌ إصدار القالب غير مدعوم: " + manifest.schema_version); return;
-            }
-            if (manifest && manifest.schema_version === "budget_import_v1" && manifest.export_type !== "expenses") {
-              toast("❌ هذا ملف دخل صادر من المحلل؛ استورده من بطاقة «استيراد سجل دخل مباشر من Excel»"); return;
             }
             const sheetName = wb.SheetNames.find(n => budgetNormalizeText(n) === "transactions")
               || wb.SheetNames.find(n => budgetNormalizeText(n) !== "manifest");
