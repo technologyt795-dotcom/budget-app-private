@@ -59,9 +59,11 @@
   function detectProfile(row) {
     const headers = (row || []).map(normalizeText);
     const has = label => headers.includes(normalizeText(label));
-    const requiredHeaders = ['الرصيد', 'مدين', 'دائن', 'تصنيف العملية', 'ملاحظات', 'البيان'];
+    const requiredHeaders = ['مدين', 'دائن', 'تصنيف العملية', 'ملاحظات'];
+    const hasBalanceOrCurrency = has('الرصيد') || has('العملة');
+    const hasDescription = has('البيان') || has('الوصف') || has('وصف العملية');
     const hasDateHeader = has('التاريخ الميلادي') || has('التاريخ الهجري');
-    return requiredHeaders.every(has) && hasDateHeader ? 'alrajhi' : null;
+    return requiredHeaders.every(has) && hasBalanceOrCurrency && hasDescription && hasDateHeader ? 'alrajhi' : null;
   }
 
   function detectColumns(row) {
@@ -76,9 +78,10 @@
       const gregorianDate = exactIndex('التاريخ الميلادي');
       const hijriDate = exactIndex('التاريخ الهجري');
       const statement = exactIndex('البيان');
+      const description = exactIndex('الوصف');
       const notes = exactIndex('ملاحظات');
       columns.date = gregorianDate >= 0 ? gregorianDate : (hijriDate >= 0 ? hijriDate : columns.date);
-      columns.description = statement >= 0 ? statement : (notes >= 0 ? notes : columns.description);
+      columns.description = statement >= 0 ? statement : (description >= 0 ? description : (notes >= 0 ? notes : columns.description));
       columns.debit = exactIndex('مدين') >= 0 ? exactIndex('مدين') : columns.debit;
       columns.credit = exactIndex('دائن') >= 0 ? exactIndex('دائن') : columns.credit;
       columns.type = exactIndex('تصنيف العملية') >= 0 ? exactIndex('تصنيف العملية') : columns.type;
@@ -181,7 +184,7 @@
       ['المطاعم والبقالة', ['مطعم', 'مطاعم', 'مقهى', 'كافيه', 'بقاله', 'سوبرماركت', 'مطاحن', 'restaurant', 'cafe', 'grocery', 'supermarket', 'bakery']],
       ['النقل والوقود', ['وقود', 'بنزين', 'محطهوقود', 'نقل', 'سياره اجره', 'fuel', 'petrol', 'gasstation', 'uber', 'careem', 'taxi', 'transport']],
       ['الصحة', ['صيدليه', 'مستشفي', 'عياده', 'طبي', 'pharmacy', 'hospital', 'clinic', 'medical']],
-      ['التسوق والمشتريات', ['شراء', 'مشتريات', 'نقطهبيع', 'متجر', 'تسوق', 'purchase', 'merchant', 'ecommerce', 'cardpurchase', 'pos', 'shop', 'store']]
+      ['التسوق والمشتريات', ['شراء', 'مشتريات', 'نقطهبيع', 'نقاطالبيع', 'متجر', 'تسوق', 'purchase', 'merchant', 'ecommerce', 'cardpurchase', 'pos', 'shop', 'store']]
     ];
     const match = rules.find(([, terms]) => terms.some(term => text.includes(normalizeText(term))));
     return match ? match[0] : 'غير مصنف';
@@ -190,8 +193,9 @@
   function classifyIncomeCategory(value) {
     const text = normalizeText(value);
     if (/راتب|salary|payroll/.test(text)) return 'راتب';
+    if (/دعم|اعانه|مسانده|support|benefit/.test(text)) return 'دعم ومساندة';
     if (/استرداد|مردود|refund|reversal/.test(text)) return 'استرداد مبلغ';
-    if (/تحويل|حواله|transfer|remittance/.test(text)) return 'تحويلات واردة';
+    if (/تحويل|حواله|حوالات|وارد|transfer|remittance|incoming/.test(text)) return 'تحويلات واردة';
     if (/مكافاه|bonus|reward/.test(text)) return 'مكافأة';
     if (/ايداع|deposit|cashin/.test(text)) return 'إيداع نقدي';
     return 'دخل آخر';
@@ -407,7 +411,11 @@
         else if (decision === null && rawAmount !== null) ambiguous += 1;
       }
       if (amount === null || amount <= 0) {
-        skipped += 1;
+        const amountColumn = mode === 'separate'
+          ? (direction === 'income' ? columns.credit : columns.debit)
+          : columns.amount;
+        const rawAmount = amountColumn >= 0 ? row[amountColumn] : '';
+        if (amount === null && rawAmount !== null && rawAmount !== undefined && String(rawAmount).trim()) skipped += 1;
         continue;
       }
       records.push({
@@ -438,7 +446,9 @@
     const lines = [];
     for (const item of positioned) {
       const current = lines[lines.length - 1];
-      if (!current || Math.abs(current.y - item.y) > 3.5) {
+      // Rotated bank PDFs may place wrapped descriptions a few points away
+      // from the numeric cells belonging to the same transaction row.
+      if (!current || Math.abs(current.y - item.y) > 9) {
         lines.push({ y: item.y, items: [item] });
       } else {
         current.items.push(item);
@@ -460,6 +470,27 @@
       }
     }
     return lines;
+  }
+
+  function transformPdfPageItems(items, viewportTransform) {
+    if (!Array.isArray(viewportTransform) || viewportTransform.length !== 6) return items || [];
+    const [a, b, c, d, e, f] = viewportTransform.map(Number);
+    return (items || []).map(item => {
+      const transform = item && Array.isArray(item.transform) ? item.transform : [];
+      if (transform.length < 6) return item;
+      const [ta, tb, , , tx, ty] = transform.map(Number);
+      const x = a * tx + c * ty + e;
+      const y = b * tx + d * ty + f;
+      const baselineX = a * ta + c * tb;
+      const baselineY = b * ta + d * tb;
+      const sourceScale = Math.hypot(ta, tb) || 1;
+      const displayScale = Math.hypot(baselineX, baselineY) / sourceScale;
+      const width = Math.abs((Number(item.width) || 0) * displayScale);
+      const centerX = x + (baselineX < 0 ? -1 : 1) * width / 2;
+      // Store normalized horizontal text geometry and a bottom-up y coordinate
+      // so the existing line grouper works for all PDF page rotations.
+      return { ...item, width, transform: [1, 0, 0, 1, centerX - width / 2, -y] };
+    });
   }
 
   function isPdfHeaderLine(line) {
@@ -532,6 +563,7 @@
     classifyIncomeCategory,
     summarizeCategories,
     buildTransactions,
+    transformPdfPageItems,
     pdfPagesToTextLines,
     pdfPagesToRows,
     isANBProfile,
