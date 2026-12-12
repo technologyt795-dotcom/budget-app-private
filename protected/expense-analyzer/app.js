@@ -211,7 +211,8 @@
         const textContent = await page.getTextContent();
         const items = (textContent.items || []).filter(item => item && typeof item.str === 'string' && item.str.trim());
         extractedCharacters += items.reduce((total, item) => total + item.str.length, 0);
-        pages.push(items);
+        const viewport = page.getViewport({ scale: 1 });
+        pages.push(Parser.transformPdfPageItems(items, viewport.transform));
         page.cleanup();
       }
 

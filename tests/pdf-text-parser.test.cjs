@@ -74,3 +74,52 @@ test('PDF items without positioned text are ignored', () => {
   assert.equal(rows.length, 2);
   assert.deepEqual([...rows[0]], headerValues);
 });
+
+test('rotated Al Rajhi PDF maps debit and credit columns after viewport normalization', () => {
+  const rotatedColumns = [
+    ['العملة', 94, 25], ['مدين', 197, 21], ['دائن', 290, 18],
+    ['التاريخ الهجري', 353, 59], ['التاريخ الميلادي', 427, 64],
+    ['تصنيف العملية', 514, 59], ['ملاحظات', 614, 37], ['الوصف', 718, 27]
+  ];
+  const item = (text, rowX, columnY, width) => ({
+    str: text,
+    width,
+    height: 10,
+    // PDF.js matrix for horizontal text on a page rotated by 90 degrees.
+    transform: [0, 10, -10, 0, rowX, columnY]
+  });
+  const headerItems = rotatedColumns.map(([text, columnY, width]) => item(text, 376, columnY, width));
+  const transactionItems = [
+    item('SAR 1,976.90', 394, 94, 54),
+    item('SAR -25.00', 394, 197, 44),
+    item('03-07-1448', 394, 353, 46),
+    item('12-12-2026', 394, 427, 46),
+    item('شراء عبر نقاط البيع', 394, 718, 78),
+    item('SAR 2,001.90', 414, 94, 54),
+    item('SAR 47.50', 414, 290, 38),
+    item('02-07-1448', 414, 353, 46),
+    item('11-12-2026', 414, 427, 46),
+    item('عملية تحويل داخلية', 414, 718, 75)
+  ];
+  const viewportTransform = [0, 1, 1, 0, 0, 0];
+  const pageItems = Parser.transformPdfPageItems([...headerItems, ...transactionItems], viewportTransform);
+  const rows = rowsFrom([pageItems]);
+  const detected = Parser.findHeaderRow(rows);
+
+  assert.equal(Parser.detectProfile(rows[detected.index]), 'alrajhi');
+  assert.equal(detected.columns.debit, 1);
+  assert.equal(detected.columns.credit, 2);
+  const options = {
+    headerIndex: detected.index,
+    columns: detected.columns,
+    mode: 'separate',
+    dateOrder: 'dmy',
+    dateIsHijri: false
+  };
+  const expenses = Parser.buildTransactions(rows, options, 'expenses');
+  const income = Parser.buildTransactions(rows, options, 'income');
+  assert.deepEqual([...expenses.records].map(record => record.amount), [25]);
+  assert.deepEqual([...income.records].map(record => record.amount), [47.5]);
+  assert.equal(income.records[0].category, 'تحويلات واردة');
+  assert.equal(Parser.classifyIncomeCategory('دعم سكني'), 'دعم ومساندة');
+});
