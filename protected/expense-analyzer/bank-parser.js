@@ -157,7 +157,7 @@
     const text = normalizeText(value);
     if (!text) return null;
     const creditTerms = [
-      'دائن', 'ايداع', 'ايداعنقدي', 'راتب', 'استرداد', 'مردود', 'عكس',
+      'دائن', 'ايداع', 'ايداعنقدي', 'راتب', 'استرداد', 'مردود', 'عكس', 'وارد', 'تحويلوارد', 'حوالهوارده', 'استلام',
       'deposit', 'credit', 'incoming', 'moneyin', 'refund', 'reversal', 'reversed', 'cashin'
     ];
     if (creditTerms.some(term => text.includes(normalizeText(term)))) return false;
@@ -185,6 +185,16 @@
     ];
     const match = rules.find(([, terms]) => terms.some(term => text.includes(normalizeText(term))));
     return match ? match[0] : 'غير مصنف';
+  }
+
+  function classifyIncomeCategory(value) {
+    const text = normalizeText(value);
+    if (/راتب|salary|payroll/.test(text)) return 'راتب';
+    if (/استرداد|مردود|refund|reversal/.test(text)) return 'استرداد مبلغ';
+    if (/تحويل|حواله|transfer|remittance/.test(text)) return 'تحويلات واردة';
+    if (/مكافاه|bonus|reward/.test(text)) return 'مكافأة';
+    if (/ايداع|deposit|cashin/.test(text)) return 'إيداع نقدي';
+    return 'دخل آخر';
   }
 
   function summarizeCategories(records) {
@@ -248,6 +258,7 @@
     let current = null;
     let skipped = 0;
     let deposits = 0;
+    const incomeRecords = [];
     let lastDateLabel = '';
 
     const finish = () => {
@@ -270,6 +281,16 @@
           });
         } else {
           deposits += 1;
+          if (direction === false) {
+            const date = current.operationDate || current.executionDate || current.date;
+            incomeRecords.push({
+              amount: Math.abs(signed),
+              date: dateFromParts(date, options),
+              description,
+              category: classifyIncomeCategory(description),
+              direction: 'income'
+            });
+          }
         }
       } else if (direction !== true) {
         skipped += 1;
@@ -355,11 +376,13 @@
       ambiguous: 0,
       deposits,
       profile: 'anb',
-      categorySummary: summarizeCategories(records)
+      categorySummary: summarizeCategories(records),
+      incomeRecords,
+      incomeCategorySummary: summarizeCategories(incomeRecords)
     };
   }
 
-  function buildTransactions(rows, options) {
+  function buildTransactions(rows, options, direction = 'expenses') {
     const { headerIndex, columns, mode, dateOrder, dateIsHijri, spreadsheetLib } = options;
     const records = [];
     let skipped = 0;
@@ -370,15 +393,17 @@
       const descriptionValue = columns.description >= 0 ? row[columns.description] : '';
       let amount = null;
       if (mode === 'separate') {
-        amount = columns.debit >= 0 ? parseNumber(row[columns.debit]) : null;
+        const selectedColumn = direction === 'income' ? columns.credit : columns.debit;
+        amount = selectedColumn >= 0 ? parseNumber(row[selectedColumn]) : null;
         if (amount !== null) amount = Math.abs(amount);
       } else if (mode === 'negative' || mode === 'positive') {
         const rawAmount = columns.amount >= 0 ? parseNumber(row[columns.amount]) : null;
-        if (rawAmount !== null && ((mode === 'negative' && rawAmount < 0) || (mode === 'positive' && rawAmount > 0))) amount = Math.abs(rawAmount);
+        const wantsNegative = mode === 'negative';
+        if (rawAmount !== null && ((wantsNegative && rawAmount < 0) || (!wantsNegative && rawAmount > 0))) amount = Math.abs(rawAmount);
       } else if (mode === 'type') {
         const rawAmount = columns.amount >= 0 ? parseNumber(row[columns.amount]) : null;
         const decision = columns.type >= 0 ? isExpenseType(row[columns.type]) : null;
-        if (decision === true && rawAmount !== null) amount = Math.abs(rawAmount);
+        if ((direction === 'income' ? decision === false : decision === true) && rawAmount !== null) amount = Math.abs(rawAmount);
         else if (decision === null && rawAmount !== null) ambiguous += 1;
       }
       if (amount === null || amount <= 0) {
@@ -389,7 +414,10 @@
         amount,
         date: formatDate(dateValue, dateOrder, dateIsHijri, spreadsheetLib),
         description: redactSensitiveText(descriptionValue),
-        category: classifyExpenseCategory(String(row[columns.type] == null ? '' : row[columns.type]) + ' ' + String(descriptionValue == null ? '' : descriptionValue))
+        category: direction === 'income'
+          ? classifyIncomeCategory(String(row[columns.type] == null ? '' : row[columns.type]) + ' ' + String(descriptionValue == null ? '' : descriptionValue))
+          : classifyExpenseCategory(String(row[columns.type] == null ? '' : row[columns.type]) + ' ' + String(descriptionValue == null ? '' : descriptionValue)),
+        direction
       });
     }
     return { records, skipped, ambiguous, categorySummary: summarizeCategories(records) };
@@ -501,6 +529,7 @@
     formatDate,
     isExpenseType,
     classifyExpenseCategory,
+    classifyIncomeCategory,
     summarizeCategories,
     buildTransactions,
     pdfPagesToTextLines,

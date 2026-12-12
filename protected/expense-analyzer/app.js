@@ -21,6 +21,8 @@
   let fileLoadId = 0;
   let pdfjsPromise = null;
   let specializedResult = null;
+  let activeTab = 'expenses';
+  let incomeEdits = [];
   const PDFJS_VERSION = '6.5.438';
   const MAX_PDF_SIZE_BYTES = 25 * 1024 * 1024;
   const MAX_PDF_PAGES = 100;
@@ -62,10 +64,26 @@
     const file = event.dataTransfer && event.dataTransfer.files[0];
     if (file) loadFile(file);
   });
-  Object.values(selectors).forEach(select => select.addEventListener('change', updatePreview));
-  amountMode.addEventListener('change', updatePreview);
-  dateOrder.addEventListener('change', updatePreview);
+  Object.values(selectors).forEach(select => select.addEventListener('change', () => { incomeEdits = []; updatePreview(); }));
+  amountMode.addEventListener('change', () => { incomeEdits = []; updatePreview(); });
+  dateOrder.addEventListener('change', () => { incomeEdits = []; updatePreview(); });
   processBtn.addEventListener('click', processAndDownload);
+
+  window.setAnalyzerTab = function (tab) {
+    activeTab = tab === 'income' ? 'income' : 'expenses';
+    const income = activeTab === 'income';
+    document.getElementById('expensesTab').setAttribute('aria-selected', String(!income));
+    document.getElementById('incomeTab').setAttribute('aria-selected', String(income));
+    document.getElementById('expensesTab').className = income
+      ? 'rounded-lg px-4 py-3 text-sm font-bold text-slate-600'
+      : 'rounded-lg bg-white px-4 py-3 text-sm font-bold text-blue-800 shadow-sm';
+    document.getElementById('incomeTab').className = income
+      ? 'rounded-lg bg-white px-4 py-3 text-sm font-bold text-emerald-800 shadow-sm'
+      : 'rounded-lg px-4 py-3 text-sm font-bold text-slate-600';
+    document.getElementById('incomeSafetyNote').classList.toggle('hidden', !income);
+    processBtn.textContent = income ? 'تنزيل ملف الدخل المستورد' : 'تنزيل ملف المصروفات الموحد';
+    if (rawRows.length) updatePreview();
+  };
 
   function loadFile(file) {
     const fileName = String(file.name || '').trim();
@@ -90,6 +108,7 @@
     }
 
     selectedFile = file;
+    incomeEdits = [];
     const requestId = ++fileLoadId;
     rawRows = [];
     specializedResult = null;
@@ -325,19 +344,26 @@
 
   function mappingError(options) {
     if (options.columns.date < 0) return 'اختر عمود التاريخ أولًا.';
-    if (!options.mode) return 'اختر طريقة تحديد المصروف؛ لا يمكن استنتاجها بأمان من عمود مبلغ غير واضح.';
-    if (options.mode === 'separate' && options.columns.debit < 0) return 'اختر عمود المدين أو السحب.';
+    if (!options.mode) return 'اختر طريقة تحديد اتجاه العملية؛ لا يمكن استنتاجها بأمان من عمود مبلغ غير واضح.';
+    if (options.mode === 'separate' && (activeTab === 'income' ? options.columns.credit < 0 : options.columns.debit < 0)) return activeTab === 'income' ? 'اختر عمود الدائن أو الإيداع.' : 'اختر عمود المدين أو السحب.';
     if ((options.mode === 'negative' || options.mode === 'positive') && options.columns.amount < 0) return 'اختر عمود المبلغ.';
     if (options.mode === 'type' && (options.columns.amount < 0 || options.columns.type < 0)) return 'اختر عمود المبلغ وعمود نوع العملية.';
     return '';
   }
 
   function analyzeCurrent() {
-    if (specializedResult) return { error: '', result: specializedResult };
+    if (specializedResult) {
+      if (activeTab === 'income') return { error: '', result: {
+        ...specializedResult,
+        records: specializedResult.incomeRecords || [],
+        categorySummary: specializedResult.incomeCategorySummary || []
+      } };
+      return { error: '', result: specializedResult };
+    }
     const options = currentOptions();
     const error = mappingError(options);
     if (error) return { error, result: null };
-    return { error: '', result: Parser.buildTransactions(rawRows, options) };
+    return { error: '', result: Parser.buildTransactions(rawRows, options, activeTab) };
   }
 
   function updatePreview() {
@@ -358,7 +384,9 @@
     const depositsText = analysis.result.profile === 'anb' && analysis.result.deposits
       ? ` وتم تجاهل ${analysis.result.deposits} إيداع/استرداد.`
       : '';
-    previewSummary.textContent = `معاينة: ${records.length} عملية مصروف، واستُبعد ${skipped} صفًا غير مطابق.${depositsText}${ambiguousText}`;
+    previewSummary.textContent = activeTab === 'income'
+      ? `معاينة: ${records.length} مبلغ وارد مرشح للمراجعة؛ المعتمد كدخل فعلي: ${incomeEdits.filter(item => item && item.classification === 'income').length}. لا يُصدّر أي مبلغ قبل اعتماده.`
+      : `معاينة: ${records.length} عملية مصروف، واستُبعد ${skipped} صفًا غير مطابق.${depositsText}${ambiguousText}`;
     previewSummary.className = 'mt-4 rounded-xl bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800 ring-1 ring-blue-200';
 
     categorySummaryRows.replaceChildren();
@@ -378,7 +406,43 @@
     });
     categorySummary.classList.toggle('hidden', !summary || summary.length === 0);
 
-    records.slice(0, 5).forEach(record => {
+    if (activeTab === 'income') {
+      records.forEach((record, index) => {
+        if (!incomeEdits[index]) incomeEdits[index] = { classification: 'review', category: record.category || 'دخل آخر', description: record.description || '' };
+        const edit = incomeEdits[index];
+        const card = document.createElement('div');
+        card.className = 'grid gap-2 border-b border-slate-100 py-3 last:border-0 sm:grid-cols-[6rem_7rem_1fr]';
+        const details = document.createElement('div');
+        details.className = 'text-xs text-slate-500';
+        details.textContent = `${record.date || '—'} · ${new Intl.NumberFormat('ar-SA', { maximumFractionDigits: 2 }).format(record.amount)} ر.س`;
+        const classification = document.createElement('select');
+        classification.className = 'rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs';
+        [['review','بحاجة للمراجعة'],['income','دخل فعلي'],['transfer','تحويل داخلي'],['refund','استرداد مبلغ'],['deposit','إيداع نقدي'],['exclude','استبعاد']].forEach(([value,label]) => {
+          const option = document.createElement('option'); option.value = value; option.textContent = label; classification.appendChild(option);
+        });
+        classification.value = edit.classification;
+        classification.addEventListener('change', () => {
+          edit.classification = classification.value;
+          previewSummary.textContent = `معاينة: ${records.length} مبلغ وارد مرشح للمراجعة؛ المعتمد كدخل فعلي: ${incomeEdits.filter(item => item && item.classification === 'income').length}. لا يُصدّر أي مبلغ قبل اعتماده.`;
+          processBtn.disabled = !incomeEdits.some(item => item && item.classification === 'income');
+        });
+        const fields = document.createElement('div');
+        fields.className = 'grid gap-2 sm:grid-cols-2';
+        const description = document.createElement('input');
+        description.className = 'min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-xs';
+        description.value = edit.description; description.placeholder = 'وصف العملية';
+        description.setAttribute('aria-label', 'تعديل وصف عملية الدخل');
+        description.addEventListener('input', () => { edit.description = description.value; });
+        const category = document.createElement('input');
+        category.className = 'min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-xs';
+        category.value = edit.category; category.placeholder = 'فئة الدخل مثل راتب أو عمل حر';
+        category.setAttribute('aria-label', 'فئة الدخل');
+        category.addEventListener('input', () => { edit.category = category.value; });
+        fields.append(description, category);
+        card.append(details, classification, fields);
+        previewRows.appendChild(card);
+      });
+    } else records.slice(0, 5).forEach(record => {
       const row = document.createElement('div');
       row.className = 'grid grid-cols-[6rem_6rem_1fr] gap-2 border-b border-slate-100 py-2 text-xs last:border-0 sm:text-sm';
       const date = document.createElement('span');
@@ -394,8 +458,10 @@
       previewRows.appendChild(row);
     });
 
-    processBtn.disabled = records.length === 0;
-    if (records.length === 0) showStatus('لم نجد عمليات مصروف وفق الربط الحالي. راجع الأعمدة وطريقة تحديد المصروف.', 'info');
+    processBtn.disabled = activeTab === 'income'
+      ? !incomeEdits.some(item => item && item.classification === 'income')
+      : records.length === 0;
+    if (records.length === 0) showStatus(activeTab === 'income' ? 'لم نجد مبالغ واردة وفق الربط الحالي. راجع عمود الدائن أو طريقة تحديد الاتجاه.' : 'لم نجد عمليات مصروف وفق الربط الحالي. راجع الأعمدة وطريقة تحديد المصروف.', 'info');
     else showStatus('', '');
   }
 
@@ -406,28 +472,38 @@
       return;
     }
     const { records, ambiguous } = analysis.result;
-    if (!records.length) {
-      showStatus('لا توجد عمليات مصروف مؤكدة للتنزيل. راجع المعاينة والاختيارات.', 'error');
+    const income = activeTab === 'income';
+    const exportRecords = income
+      ? records.map((record, index) => ({ ...record, ...incomeEdits[index] })).filter(record => record.classification === 'income')
+      : records;
+    if (!exportRecords.length) {
+      showStatus(income ? 'لا توجد عمليات اعتمدتها كدخل فعلي. راجع التصنيف قبل التصدير.' : 'لا توجد عمليات مصروف مؤكدة للتنزيل. راجع المعاينة والاختيارات.', 'error');
       return;
     }
 
-    const exportData = [['المبلغ', 'الفئة', 'التاريخ', 'الملاحظات']];
-    records.forEach(record => exportData.push([record.amount, record.category || 'غير مصنف', record.date, record.description]));
+    const exportData = income
+      ? [['المبلغ', 'الفئة', 'التاريخ', 'الوصف', 'نوع المعاملة', 'حالة التصنيف']]
+      : [['المبلغ', 'الفئة', 'التاريخ', 'الملاحظات']];
+    exportRecords.forEach(record => exportData.push(income
+      ? [record.amount, record.category || 'دخل آخر', record.date, record.description, 'income', 'classified']
+      : [record.amount, record.category || 'غير مصنف', record.date, record.description]));
     const worksheet = XLSX.utils.aoa_to_sheet(exportData);
     worksheet['!cols'] = [{ wch: 15 }, { wch: 18 }, { wch: 18 }, { wch: 45 }];
     const manifest = XLSX.utils.aoa_to_sheet([
       ['schema_version', 'budget_import_v1'],
       ['source', 'statement_analyzer'],
-      ['export_type', 'expenses'],
+      ['export_type', income ? 'income' : 'expenses'],
       ['exported_at', new Date().toISOString()],
     ]);
     const output = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(output, worksheet, 'المصاريف');
+    XLSX.utils.book_append_sheet(output, worksheet, income ? 'الدخل' : 'المصاريف');
     XLSX.utils.book_append_sheet(output, manifest, 'manifest');
-    XLSX.writeFile(output, 'مصاريف_مستوردة.xlsx');
+    XLSX.writeFile(output, income ? 'دخل_مستورد.xlsx' : 'مصاريف_مستوردة.xlsx');
 
-    let message = `تم تجهيز ${records.length} عملية مصروف وتنزيل الملف بنجاح.`;
-    if (ambiguous) message += ` تنبيه: استُبعد ${ambiguous} صفًا لأن نوعه لم يوضح إن كان مدينًا أم دائنًا.`;
+    let message = income
+      ? `تم تجهيز ${exportRecords.length} سجل دخل اعتمدته يدويًا وتنزيل الملف بنجاح.`
+      : `تم تجهيز ${exportRecords.length} عملية مصروف وتنزيل الملف بنجاح.`;
+    if (!income && ambiguous) message += ` تنبيه: استُبعد ${ambiguous} صفًا لأن نوعه لم يوضح إن كان مدينًا أم دائنًا.`;
     showStatus(message, 'success');
   }
 

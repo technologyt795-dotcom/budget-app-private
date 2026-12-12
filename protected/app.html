@@ -1894,7 +1894,7 @@
             <div class="data-card-icon">📥</div>
             <div class="data-card-title" style="color:#15803d">استيراد سجل دخل مباشر من Excel</div>
             <div class="data-card-desc">
-              استخدم هذا الخيار لإضافة سجلات دخل مباشرة من ملف Excel مستقل. لا ترفع كشف الحساب البنكي أو ملف نتائج محلل كشف الحساب هنا؛ لاستيراد نتائج المحلل استخدم بطاقة «استيراد نتائج محلل كشف الحساب» أدناه.
+              استخدم هذا الخيار لإضافة سجلات دخل من ملف Excel مستقل أو من ملف الدخل الذي صدّره محلل كشف الحساب بعد مراجعته. لا ترفع كشف الحساب البنكي الأصلي هنا.
             </div>
             <div class="excel-cols-hint">
               <strong>📋 الملف المطلوب: ملف Excel لسجلات الدخل</strong>
@@ -4084,6 +4084,11 @@
           try {
             const wb = XLSX.read(e.target.result, { type: "array" });
             const analyzerManifest = typeof budgetManifest === "function" ? budgetManifest(wb) : null;
+            if (analyzerManifest && analyzerManifest.schema_version === "budget_import_v1" && analyzerManifest.export_type !== (isIncome ? "income" : "expenses")) {
+              toast(isIncome ? "❌ هذا ملف مصروفات صادر من المحلل؛ استخدم بطاقة استيراد نتائج المحلل" : "❌ هذا ملف دخل صادر من المحلل؛ استخدم بطاقة استيراد سجل الدخل");
+              event.target.value = "";
+              return;
+            }
             const firstSheetName = wb.SheetNames[0] || "";
             const looksLikeLegacyAnalyzerExport = !analyzerManifest && !isIncome &&
               (budgetNormalizeText(firstSheetName) === "المصاريف" || /مصاريف[_ -]?(?:ال)?مستوردة|statement[ _-]?analyz/i.test(String(file.name || "")));
@@ -4319,6 +4324,9 @@
             const manifest = budgetManifest(wb);
             if (manifest && manifest.schema_version && manifest.schema_version !== "budget_import_v1") {
               toast("❌ إصدار القالب غير مدعوم: " + manifest.schema_version); return;
+            }
+            if (manifest && manifest.schema_version === "budget_import_v1" && manifest.export_type !== "expenses") {
+              toast("❌ هذا ملف دخل صادر من المحلل؛ استورده من بطاقة «استيراد سجل دخل مباشر من Excel»"); return;
             }
             const sheetName = wb.SheetNames.find(n => budgetNormalizeText(n) === "transactions")
               || wb.SheetNames.find(n => budgetNormalizeText(n) !== "manifest");
