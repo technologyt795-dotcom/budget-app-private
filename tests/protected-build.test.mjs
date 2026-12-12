@@ -40,3 +40,19 @@ test("budget statement import keeps mobile file handles until parsing finishes",
   assert.match(budget, /localStorage\.removeItem\(BUDGET_IMPORT_LEDGER_KEY\)/);
   assert.match(budget, /deleted\.importKey/);
 });
+
+test("analyzer exposes income review and marks the two exports distinctly", () => {
+  const analyzer = APP_HTML_BY_PRODUCT["expense-analyzer"];
+  assert.match(analyzer, /تحليل المصروفات/);
+  assert.match(analyzer, /تحليل الدخل/);
+  assert.match(analyzer, /لا يُصدّر أي مبلغ قبل اعتماده/);
+  assert.match(analyzer, /export_type', income \? 'income' : 'expenses'/);
+  assert.match(analyzer, /دخل_مستورد\.xlsx/);
+  assert.match(analyzer, /classification === 'income'/);
+});
+
+test("income and expense imports reject analyzer exports with the opposite type", () => {
+  const budget = APP_HTML_BY_PRODUCT.budget;
+  assert.match(budget, /analyzerManifest\.export_type !== \(isIncome \? "income" : "expenses"\)/);
+  assert.match(budget, /manifest\.export_type !== "expenses"/);
+});

@@ -41,8 +41,8 @@
           </div>
           <div>
             <p class="mb-1 text-xs font-semibold tracking-wide text-blue-200">أداة محلية لمعالجة كشوف الحساب</p>
-            <h1 class="text-2xl font-extrabold leading-tight sm:text-3xl">محول المصاريف</h1>
-            <p class="mt-2 max-w-2xl text-sm leading-6 text-blue-100/90 sm:text-base">استورد ملف Excel أو CSV أو PDF نصي، راجع ربط الأعمدة، ثم نزّل جدول المصروفات بصيغة موحدة.</p>
+            <h1 class="text-2xl font-extrabold leading-tight sm:text-3xl">محلل كشف الحساب</h1>
+            <p class="mt-2 max-w-2xl text-sm leading-6 text-blue-100/90 sm:text-base">ارفع كشف الحساب مرة واحدة، ثم راجع المصروفات أو الدخل وصنّف العمليات قبل تصدير الملف المناسب.</p>
           </div>
         </div>
       </header>
@@ -63,6 +63,12 @@
             <p class="mt-1 text-sm text-slate-500">أو <span class="font-semibold text-blue-700 underline decoration-blue-300 underline-offset-4">تصفّح من جهازك</span></p>
             <p class="mt-4 text-xs text-slate-400">Excel وCSV وPDF نصي فقط — حتى 25 ميغابايت و100 صفحة</p>
           </div>
+
+          <div class="mt-5 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="نوع التحليل">
+            <button id="expensesTab" type="button" role="tab" aria-selected="true" class="rounded-lg bg-white px-4 py-3 text-sm font-bold text-blue-800 shadow-sm" onclick="window.setAnalyzerTab('expenses')">تحليل المصروفات</button>
+            <button id="incomeTab" type="button" role="tab" aria-selected="false" class="rounded-lg px-4 py-3 text-sm font-bold text-slate-600" onclick="window.setAnalyzerTab('income')">تحليل الدخل</button>
+          </div>
+          <p id="incomeSafetyNote" class="mt-3 hidden rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">لن تُضاف المبالغ الواردة تلقائيًا كدخل. راجع كل عملية وحدد الدخل الفعلي؛ التحويلات بين حساباتك والاستردادات والإيداعات غير المؤكدة لا تُصدّر كدخل إلا إذا صنّفتها بنفسك.</p>
 
           <section id="mappingPanel" class="mt-5 hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="mappingTitle">
             <div class="mb-4">
@@ -88,13 +94,13 @@
               <label class="text-xs font-semibold text-slate-700">عمود نوع العملية
                 <select id="typeColumn" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"></select>
               </label>
-              <label class="text-xs font-semibold text-slate-700">طريقة تحديد المصروف
+              <label class="text-xs font-semibold text-slate-700">طريقة تحديد اتجاه العملية
                 <select id="amountMode" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100">
                   <option value="">اختر الطريقة</option>
-                  <option value="separate">استخدم عمود المدين/السحب</option>
-                  <option value="negative">في عمود مبلغ واحد: السالب مصروف</option>
-                  <option value="positive">في عمود مبلغ واحد: الموجب مصروف</option>
-                  <option value="type">حدّد المصروف من نوع العملية</option>
+                  <option value="separate">استخدم عمود المدين/الدائن حسب التبويب</option>
+                  <option value="negative">في عمود مبلغ واحد: اختر العمليات السالبة</option>
+                  <option value="positive">في عمود مبلغ واحد: اختر العمليات الموجبة</option>
+                  <option value="type">حدّد الاتجاه من نوع العملية</option>
                 </select>
               </label>
               <label class="text-xs font-semibold text-slate-700">ترتيب التاريخ عند غموضه
@@ -104,7 +110,7 @@
                 </select>
               </label>
             </div>
-            <p class="mt-3 text-xs leading-5 text-slate-500">إذا كان الملف يستخدم مبلغًا واحدًا موجبًا بلا عمود نوع أو إشارة واضحة، اختر الطريقة الصحيحة بنفسك. لا تعتمد على التخمين.</p>
+            <p class="mt-3 text-xs leading-5 text-slate-500">إذا كان الملف يستخدم عمود مبلغ واحد، اختر الإشارة أو نوع العملية صراحةً. لا يعتمد المحلل على التخمين.</p>
             <div id="previewSummary" class="mt-4 rounded-xl bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800 ring-1 ring-blue-200" aria-live="polite"></div>
             <section id="categorySummary" class="mt-4 hidden overflow-hidden rounded-xl border border-slate-200 bg-white" aria-label="ملخص المصروفات حسب الفئة">
               <div class="border-b border-slate-100 px-4 py-3">
