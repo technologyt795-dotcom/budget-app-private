@@ -223,7 +223,7 @@
       }
 
       const pdfLines = Parser.pdfPagesToTextLines(pages);
-      if (Parser.isANBProfile(pdfLines)) {
+      if (Parser.isANBProfile(pdfLines, file.name)) {
         const anbResult = Parser.parseANBTextLines(pdfLines, { dateOrder: dateOrder.value });
         if (anbResult.records.length > 0) {
           prepareSpecializedResult(anbResult);

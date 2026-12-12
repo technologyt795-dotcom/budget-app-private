@@ -28,6 +28,11 @@ test('ANB parser extracts signed expenses and ignores deposits', () => {
   assert.doesNotMatch(result.records[0].description, /4111|2222|3333|4444/);
 });
 
+test('ANB profile detection accepts the shortened Arabic bank name or a matching PDF filename', () => {
+  assert.equal(parser.isANBProfile(['مصرف البنك العربي', 'كشف حساب']), true);
+  assert.equal(parser.isANBProfile(['كشف حساب', 'تاريخ العملية', 'المبلغ'], 'كشف حساب العربي.pdf'), true);
+});
+
 test('ANB parser supports Arabic digits and date normalization', () => {
   const result = parser.parseANBTextLines([
     'ANB',
