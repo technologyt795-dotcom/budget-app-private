@@ -37,6 +37,7 @@ test("budget statement import keeps mobile file handles and separates income and
   assert.match(budget, /budget-import-expenses-input/);
   assert.match(budget, /استيراد ملف الدخل الصادر من المحلل/);
   assert.match(budget, /استيراد ملف المصروفات الصادر من المحلل/);
+  assert.equal((budget.match(/width:100%;min-height:58px;display:flex;align-items:center;justify-content:center;text-align:center/g) || []).length, 2);
   assert.match(budget, /بعض متصفحات الجوال تفقد مرجع File/);
   assert.match(budget, /function budgetPruneImportLedger\(\)/);
   assert.match(budget, /const occurrence = new Map\(\), ledger = budgetPruneImportLedger\(\)/);

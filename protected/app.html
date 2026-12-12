@@ -1951,11 +1951,11 @@
             </div>
             <input type="file" id="budget-import-expenses-input" class="btn-restore-file" accept=".xlsx,.xls,.csv" onchange="previewBudgetImport(event,'expenses')" />
             <input type="file" id="budget-import-income-input" class="btn-restore-file" accept=".xlsx,.xls,.csv" onchange="previewBudgetImport(event,'income')" />
-            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px">
-              <button type="button" class="btn btn-primary" style="background:#15803d;border-color:#15803d" onclick="document.getElementById('budget-import-income-input').click()">
+            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px">
+              <button type="button" class="btn btn-primary" style="width:100%;min-height:58px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.5;padding:12px 14px;background:#15803d;border-color:#15803d" onclick="document.getElementById('budget-import-income-input').click()">
                 📥 استيراد ملف الدخل الصادر من المحلل
               </button>
-              <button type="button" class="btn btn-primary" style="background:#b45309;border-color:#b45309" onclick="document.getElementById('budget-import-expenses-input').click()">
+              <button type="button" class="btn btn-primary" style="width:100%;min-height:58px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.5;padding:12px 14px;background:#b45309;border-color:#b45309" onclick="document.getElementById('budget-import-expenses-input').click()">
                 📥 استيراد ملف المصروفات الصادر من المحلل
               </button>
             </div>
