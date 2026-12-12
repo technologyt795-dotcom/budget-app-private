@@ -438,7 +438,8 @@
         text: String(item && item.str != null ? item.str : '').replace(/\s+/g, ' ').trim(),
         x: Number(transform[4]),
         y: Number(transform[5]),
-        width: Math.max(0, Number(item && item.width) || 0)
+        width: Math.max(0, Number(item && item.width) || 0),
+        lineTolerance: Math.max(3.5, Number(item && item.lineTolerance) || 0)
       };
     }).filter(item => item.text && Number.isFinite(item.x) && Number.isFinite(item.y))
       .sort((a, b) => b.y - a.y || a.x - b.x);
@@ -446,13 +447,12 @@
     const lines = [];
     for (const item of positioned) {
       const current = lines[lines.length - 1];
-      // Rotated bank PDFs may place wrapped descriptions a few points away
-      // from the numeric cells belonging to the same transaction row.
-      if (!current || Math.abs(current.y - item.y) > 9) {
-        lines.push({ y: item.y, items: [item] });
+      if (!current || Math.abs(current.y - item.y) > Math.max(current.lineTolerance || 3.5, item.lineTolerance)) {
+        lines.push({ y: item.y, items: [item], lineTolerance: item.lineTolerance });
       } else {
         current.items.push(item);
         current.y = current.items.reduce((sum, part) => sum + part.y, 0) / current.items.length;
+        current.lineTolerance = Math.max(current.lineTolerance || 3.5, item.lineTolerance);
       }
     }
     return lines.map(line => ({
@@ -475,6 +475,10 @@
   function transformPdfPageItems(items, viewportTransform) {
     if (!Array.isArray(viewportTransform) || viewportTransform.length !== 6) return items || [];
     const [a, b, c, d, e, f] = viewportTransform.map(Number);
+    const normalizedPageText = normalizeText((items || []).map(item => String(item && item.str || '')).join(' '));
+    const isAlRajhiPage = ['مدين', 'دائن', 'تصنيف العملية', 'ملاحظات']
+      .every(label => normalizedPageText.includes(normalizeText(label))) &&
+      (normalizedPageText.includes(normalizeText('الوصف')) || normalizedPageText.includes(normalizeText('البيان')));
     return (items || []).map(item => {
       const transform = item && Array.isArray(item.transform) ? item.transform : [];
       if (transform.length < 6) return item;
@@ -489,7 +493,12 @@
       const centerX = x + (baselineX < 0 ? -1 : 1) * width / 2;
       // Store normalized horizontal text geometry and a bottom-up y coordinate
       // so the existing line grouper works for all PDF page rotations.
-      return { ...item, width, transform: [1, 0, 0, 1, centerX - width / 2, -y] };
+      return {
+        ...item,
+        width,
+        transform: [1, 0, 0, 1, centerX - width / 2, -y],
+        ...(isAlRajhiPage ? { lineTolerance: 9 } : {})
+      };
     });
   }
 

@@ -123,3 +123,12 @@ test('rotated Al Rajhi PDF maps debit and credit columns after viewport normaliz
   assert.equal(income.records[0].category, 'تحويلات واردة');
   assert.equal(Parser.classifyIncomeCategory('دعم سكني'), 'دعم ومساندة');
 });
+
+test('non-Al Rajhi PDF lines retain the original 3.5-point grouping tolerance', () => {
+  const items = [
+    { str: 'ANB transaction line', width: 80, transform: [1, 0, 0, 10, 100, 100] },
+    { str: 'ANB next line', width: 60, transform: [1, 0, 0, 10, 100, 107] }
+  ];
+  const normalized = Parser.transformPdfPageItems(items, [1, 0, 0, 1, 0, 0]);
+  assert.equal(Parser.pdfPagesToTextLines([normalized]).length, 2);
+});
