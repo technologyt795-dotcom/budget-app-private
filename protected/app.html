@@ -4417,17 +4417,32 @@
           const disabled=x.status==="already_imported"||x.status==="invalid";
           const routeOptions=x.type==="transfer"?`<select data-route="${i}" class="form-control" style="min-width:125px"><option value="">استبعاد / حدّد</option><option value="expenses">مصروف</option><option value="income">دخل</option></select>`:`<span>${x.route==="income"?"دخل":"مصروف"}</span>`;
           const catOptions=allCats.map(c=>`<option value="${budgetEsc(c)}" ${c===x.category?"selected":""}>${budgetEsc(c)}</option>`).join("");
-          return `<tr><td><input type="checkbox" data-select="${i}" ${x.selected?"checked":""} ${disabled?"disabled":""}></td><td>${budgetEsc(labels[x.status]||x.status)}${x.error?`<br><small>${budgetEsc(x.error)}</small>`:""}</td><td>${budgetEsc(x.date||"—")}</td><td>${budgetEsc(x.description||"—")}</td><td>${Number.isFinite(x.amount)?x.amount.toFixed(2):"—"}</td><td><select data-category="${i}" class="form-control" ${disabled?"disabled":""}>${catOptions}</select></td><td>${routeOptions}</td></tr>`;
+          return `<tr><td><input type="checkbox" class="budget-import-row-check" data-select="${i}" ${x.selected?"checked":""} ${disabled?"disabled":""} aria-label="تحديد السجل ${i+1}"></td><td>${budgetEsc(labels[x.status]||x.status)}${x.error?`<br><small>${budgetEsc(x.error)}</small>`:""}</td><td>${budgetEsc(x.date||"—")}</td><td>${budgetEsc(x.description||"—")}</td><td>${Number.isFinite(x.amount)?x.amount.toFixed(2):"—"}</td><td><select data-category="${i}" class="form-control" ${disabled?"disabled":""}>${catOptions}</select></td><td>${routeOptions}</td></tr>`;
         }).join("");
         const count=status=>draft.items.filter(x=>x.status===status).length;
         modal.innerHTML=`<div style="background:#fff;border-radius:18px;width:min(1100px,100%);max-height:92vh;overflow:auto;padding:24px;direction:rtl;color:#0f172a;box-shadow:0 20px 60px rgba(0,0,0,.25)">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 style="font-size:20px;font-weight:800">مراجعة استيراد كشف الحساب</h2><button class="btn btn-outline" onclick="closeBudgetImportPreview()">إغلاق</button></div>
           <p style="margin:8px 0 14px;color:#64748b">${budgetEsc(draft.fileName)} — راجع الفئات وحدد الصفوف التي تريد استيرادها. لا يُحفظ شيء قبل التأكيد.</p>
           <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;font-size:13px"><span class="tag tag-income">جديد: ${count("new")}</span><span class="tag" style="background:#fef3c7;color:#92400e">تكرار محتمل: ${count("possible_duplicate")}</span><span class="tag" style="background:#fee2e2;color:#991b1b">مراجعة/تحويل/خطأ: ${count("needs_review")+count("transfer_review")+count("invalid")}</span><span class="tag" style="background:#e2e8f0;color:#475569">مستورد سابقًا: ${count("already_imported")}</span></div>
-          <div style="overflow:auto;border:1px solid #e2e8f0;border-radius:12px"><table style="min-width:850px;width:100%;border-collapse:collapse"><thead><tr style="background:#f8fafc"><th>استيراد</th><th>الحالة</th><th>التاريخ</th><th>الوصف</th><th>المبلغ</th><th>الفئة في الميزانية</th><th>النوع</th></tr></thead><tbody>${rows}</tbody></table></div>
+          <div style="overflow:auto;border:1px solid #e2e8f0;border-radius:12px"><table style="min-width:850px;width:100%;border-collapse:collapse"><thead><tr style="background:#f8fafc"><th><label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" data-select-all aria-label="تحديد جميع السجلات القابلة للاستيراد"><span>تحديد الكل</span></label><span data-selected-count style="display:block;font-size:11px;color:#64748b;font-weight:400;margin-top:3px"></span></th><th>الحالة</th><th>التاريخ</th><th>الوصف</th><th>المبلغ</th><th>الفئة في الميزانية</th><th>النوع</th></tr></thead><tbody>${rows}</tbody></table></div>
           <p style="font-size:12px;color:#64748b;margin-top:10px">التكرار المحتمل لا يُستورد افتراضيًا. التحويلات مستبعدة حتى تختار احتسابها دخلًا أو مصروفًا. قد تُضاف فئة جديدة إذا لم تكن موجودة.</p>
           <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px"><button class="btn btn-outline" onclick="closeBudgetImportPreview()">إلغاء</button><button class="btn btn-primary" onclick="commitBudgetImport()">تأكيد استيراد المحدد</button></div></div>`;
-        modal.querySelectorAll("[data-route]").forEach(el=>el.addEventListener("change",()=>{const cb=modal.querySelector(`[data-select="${el.dataset.route}"]`); if(cb) cb.checked=!!el.value;}));
+        const selectAll=modal.querySelector("[data-select-all]");
+        const rowCheckboxes=()=>Array.from(modal.querySelectorAll(".budget-import-row-check:not(:disabled)"));
+        const syncSelectAll=()=>{
+          const available=rowCheckboxes(), checked=available.filter(cb=>cb.checked).length;
+          selectAll.checked=available.length>0 && checked===available.length;
+          selectAll.indeterminate=checked>0 && checked<available.length;
+          const countEl=modal.querySelector("[data-selected-count]");
+          if(countEl) countEl.textContent=`محدد: ${checked} من ${available.length}`;
+        };
+        selectAll.addEventListener("change",()=>{
+          rowCheckboxes().forEach(cb=>{cb.checked=selectAll.checked;});
+          syncSelectAll();
+        });
+        modal.querySelectorAll(".budget-import-row-check").forEach(cb=>cb.addEventListener("change",syncSelectAll));
+        modal.querySelectorAll("[data-route]").forEach(el=>el.addEventListener("change",()=>{const cb=modal.querySelector(`[data-select="${el.dataset.route}"]`); if(cb) cb.checked=!!el.value; syncSelectAll();}));
+        syncSelectAll();
       }
       function closeBudgetImportPreview(){const m=document.getElementById("budget-import-preview-modal");if(m)m.remove();budgetImportDraft=null;}
       function commitBudgetImport(){
